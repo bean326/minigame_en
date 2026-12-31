@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five Little Games</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101217;color:#fbf6ee;font-family:Arial,sans-serif;min-height:100vh;display:grid;align-content:center}
+main{width:min(1440px,94%);margin:36px auto}
+header,.meta,.play{display:flex;align-items:center;justify-content:space-between}
+header{padding:0 4px 21px;gap:10px;align-items:flex-end}
+h1{font-size:clamp(32px,3.7vw,58px);line-height:1.2;letter-spacing:-.04em;margin:0;font-weight:900}
+h1 i{display:inline-block;transform:rotate(-14deg);color:#dbfc86;line-height:1;font-style:normal;font-size:.82em;margin-left:10px}
+p{font-size:13px;color:#b7b7c1;margin:0 0 4px}
+section{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(10px,1.35vw,24px)}
+a{display:flex;flex-direction:column;background:#1e2027;color:inherit;border-radius:19px;border:1px solid #ffffff0f;padding:0 12px 15px;text-decoration:none;transition:transform .25s}
+a:is(:hover,:focus-visible){transform:translateY(-5px);border-color:var(--accent)}
+.meta{color:var(--accent);height:46px}
+em{font-size:12px;font-weight:700;font-style:normal;letter-spacing:2px}
+span{font:bold 18px Georgia,serif;font-style:italic}
+.screen{position:relative;aspect-ratio:1/2;overflow:hidden;border-radius:10px;background:#14151a;pointer-events:none}
+iframe{position:absolute;left:0;top:0;width:390px;height:780px;border:none;transform-origin:top left;pointer-events:none}
+strong{display:block;font-size:clamp(14px,1.28vw,20px);line-height:1.5;padding:13px 1px 0}
+small{display:block;line-height:1.55;margin:5px 0 15px;color:#c7c5cb;font-size:clamp(12px,.94vw,14px)}
+.play{margin-top:auto}
+.play{font-size:13px;padding:0 1px;color:var(--accent)}
+b{font:20px Arial;line-height:1}
+@media(max-width:980px){section{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:660px){section{grid-template-columns:1fr 1fr} header{display:block}p{margin-top:10px}a{padding:0 8px 12px}main{margin:24px auto}.meta{height:36px}}
+</style>
+</head><body>
+<main>
+<header><h1>Five Little Games<i>✳</i></h1><p>Pick a game to play</p></header>
+<section>
+    <a href="fair-cut.html" style="--accent:#ffae70" aria-label="Play Fair Cut">
+      <div class="meta"><span>01</span><em>Precision</em></div>
+      <div class="screen"><iframe tabindex="-1" aria-hidden="true" src="fair-cut.html?cover" title="Fair Cut"></iframe></div>
+      <strong>Fair Cut</strong>
+      <small>Split each order just right. Watch out for blueberries.</small>
+      <div class="play">Play <b>↗</b></div>
+    </a>
+    <a href="doomsday-survival.html" style="--accent:#c8dd8d" aria-label="Play Last Escape">
+      <div class="meta"><span>02</span><em>Survival</em></div>
+      <div class="screen"><iframe tabindex="-1" aria-hidden="true" src="doomsday-survival.html?cover" title="Last Escape"></iframe></div>
+      <strong>Last Escape</strong>
+      <small>Three supplies. Seven days. How many can you save?</small>
+      <div class="play">Play <b>↗</b></div>
+    </a>
+    <a href="midnight-store.html" style="--accent:#68ddd9" aria-label="Play Midnight Mart">
+      <div class="meta"><span>03</span><em>Mystery</em></div>
+      <div class="screen"><iframe tabindex="-1" aria-hidden="true" src="midnight-store.html?cover" title="Midnight Mart"></iframe></div>
+      <strong>Midnight Mart</strong>
+      <small>Watch the cameras and find out what changed after closing.</small>
+      <div class="play">Play <b>↗</b></div>
+    </a>
+    <a href="burst-lab.html" style="--accent:#ff9bc9" aria-label="Play Pop Lab">
+      <div class="meta"><span>04</span><em>Sensory</em></div>
+      <div class="screen"><iframe tabindex="-1" aria-hidden="true" src="burst-lab.html?cover" title="Pop Lab"></iframe></div>
+      <strong>Pop Lab</strong>
+      <small>Pop bubbles, mix up candy and break the ice to rescue a penguin.</small>
+      <div class="play">Play <b>↗</b></div>
+    </a>
+    <a href="rebirth-life.html" style="--accent:#ffd690" aria-label="Play Second Chance">
+      <div class="meta"><span>05</span><em>Story</em></div>
+      <div class="screen"><iframe tabindex="-1" aria-hidden="true" src="rebirth-life.html?cover" title="Second Chance"></iframe></div>
+      <strong>Second Chance</strong>
+      <small>Answer an old call or open a lamp shop with Mia.</small>
+      <div class="play">Play <b>↗</b></div>
+    </a></section>
+</main>
+<script>
+const resize=()=>document.querySelectorAll('iframe').forEach(el=>el.style.transform='scale('+el.parentElement.getBoundingClientRect().width/390+')')
+resize()
+addEventListener('resize',resize)
+</script></body></html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<script src="playgama-bridge.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b212b"><title>Midnight Mart</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at 50% 40%,#0b212b,#080a10);margin:0;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;color:#68ddd9;font:600 16px Arial,sans-serif}
+main{display:grid;place-items:center;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+canvas{display:block;width:min(100%,50vh);width:min(100%,(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))/2);height:auto;aspect-ratio:1/2;box-shadow:0 0 100px #0005;touch-action:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+</style></head><body><main></main>
+<script>
+async function boot(){
+  const preview=new URLSearchParams(location.search).has('cover')
+  let sdk=null
+  if(!preview&&window.bridge){
+    let timer
+    try{
+      await Promise.race([window.bridge.initialize(),new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(new Error('Bridge timeout')),12000)
+      })])
+      sdk=window.bridge
+      sdk.setGameLoadingProgress(0)
+      const language=(sdk.platform.language||'en').toLowerCase()
+      document.documentElement.lang=/^en(-[a-z]+)?$/.test(language)?language:'en'
+    }catch(error){console.warn('Bridge unavailable',error)}
+    finally{clearTimeout(timer)}
+  }
+  const main=document.querySelector('main')
+  main.textContent='Loading…'
+  await new Promise((resolve,reject)=>{
+    const script=document.createElement('script')
+    script.src='./midnight-store.js'
+    script.onload=resolve
+    script.onerror=reject
+    document.head.appendChild(script)
+  })
+  if(sdk)sdk.setGameLoadingProgress(60)
+  main.innerHTML='<canvas width="390" height="780" aria-label="Midnight Mart"></canvas>'
+  await MiniGame.start(sdk,preview)
+}
+boot().catch(error=>{
+  console.error(error)
+  document.querySelector('main').innerHTML='<button onclick="location.reload()">Reload game</button>'
+})
+</script></body></html>

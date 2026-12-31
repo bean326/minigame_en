@@ -1,0 +1,8 @@
+{
+  "advertisement": {
+    "interstitial": {
+      "placementFallback": "round_end",
+      "placements": [{ "id": "round_end" }]
+    }
+  }
+}
