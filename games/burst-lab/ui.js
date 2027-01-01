@@ -1,4 +1,4 @@
-import {round,txt} from '../../shared/paint.js'
+import {compact,round,txt} from '../../shared/paint.js'
 import {cores,flavors,shells,rare,total,collectionSize,recipeId,clamp} from './candy.js'
 import {gradient,oval,stroke,star,bubble,ingredient} from './shapes.js'
 import {silhouette} from './glass.js'
@@ -67,13 +67,22 @@ export function header(c,p,count,title,studio=false) {
   txt(c,'Pop Lab',49,33,23,ink,900,'left')
   round(c,223,15,104,37,18,'#aa8ce03f')
   round(c,223,13,104,37,18,'#ffffffc6','#fff',1.4)
-  txt(c,studio?'Stamps':'Book',248,32,13,violet,800,'center',45)
-  txt(c,count+' / '+(studio?9:collectionSize),295,32,14,ink,800)
+  if(compact(c)) {
+    txt(c,(studio?'Stamps ':'Book ')+count+'/'+(studio?9:collectionSize),275,32,20,violet,800,'center',94)
+  } else {
+    txt(c,studio?'Stamps':'Book',248,32,13,violet,800,'center',45)
+    txt(c,count+' / '+(studio?9:collectionSize),295,32,14,ink,800)
+  }
   round(c,18,69,174,46,23,'#ffffff80','#ffffffa8',1.4)
-  if(studio)txt(c,title,105,93,17,p.ink,800)
+  if(studio)txt(c,title,105,93,17,p.ink,800,'center',165)
   else {
-    txt(c,title,93,85,15,p.ink,800,'center',129)
-    txt(c,(rare.includes(p)?'Secret':'Mix Lab')+' · Remix',94,104,12,ink,600)
+    if(compact(c)){
+      txt(c,p.title,93,83,20,p.ink,800,'center',128)
+      txt(c,rare.includes(p)?'Secret':'Remix',93,104,20,ink,600)
+    }else{
+      txt(c,title,93,85,15,p.ink,800,'center',129)
+      txt(c,(rare.includes(p)?'Secret':'Mix Lab')+' · Remix',94,104,12,ink,600)
+    }
     c.beginPath();c.arc(168,92,8,-1.38,3.74)
     c.strokeStyle=p.ink;c.lineWidth=2.1;c.stroke()
     stroke(c,[159,93,161,87,167,89],2,p.ink)
@@ -86,10 +95,11 @@ function done(c,x,y) {
 }
 
 export function recipeTray(c,shell,core,book) {
+  const small=compact(c)
   c.save()
   c.translate(0,10)
-  txt(c,'Shell',33,632,14,ink,700,'left')
-  txt(c,'Filling',33,705,14,ink,700,'left')
+  txt(c,'Shell',small?21:33,632,14,ink,700,'left',50)
+  txt(c,'Filling',small?21:33,705,14,ink,700,'left',50)
   function tile(x,y,w,h,active) {
     round(c,x,y+3,w,h,15,active?'#bca8ef':'#eae6f1')
     round(c,x,y,w,h,15,active?'#f2edff':'#fffeff',active?violet:'#efeaf5',active?2:1.4)
@@ -97,8 +107,8 @@ export function recipeTray(c,shell,core,book) {
   shells.forEach((s,i)=>{
     const x=76+96*i
     tile(x,606,88,52,shell===i)
-    pearl(c,x+23,632,14,i,core>=cores.length && i!==shell?0:core)
-    txt(c,s.name,x+60,632,14,shell===i?violet:ink,700,'center',45)
+    pearl(c,x+(small?44:23),small?620:632,small?11:14,i,core>=cores.length && i!==shell?0:core)
+    txt(c,s.name,x+(small?44:60),small?644:632,14,shell===i?violet:ink,700,'center',small?79:45)
   })
   cores.forEach((p,i)=>{
     const x=76+72*i
@@ -118,7 +128,7 @@ export function journal(c,book,shell,core,count,bonus,tip) {
   round(c,311,109,36,36,18,'#f3eefa')
   stroke(c,[323,121,335,133],2.1,ink)
   stroke(c,[323,133,335,121],2.1,ink)
-  txt(c,'Tap to try a recipe. Pop it to collect it.',42,157,14,'#786987',500,'left')
+  txt(c,compact(c)?'Pick a recipe. Pop to collect!':'Tap to try a recipe. Pop it to collect it.',42,157,14,'#786987',500,'left')
   for(let s=0;s<shells.length;s++)for(let f=0;f<cores.length;f++){
     const x=34+82*f, y=178+101*s
     const unlocked=book & (1<<recipeId(s,f))
@@ -128,8 +138,14 @@ export function journal(c,book,shell,core,count,bonus,tip) {
     c.globalAlpha=unlocked?1:0.53
     pearl(c,x+37.5,y+28,20,s,f)
     c.restore()
-    txt(c,cores[f].name+' '+shells[s].name,x+37.5,y+60,12,ink,700,'center',68)
-    txt(c,unlocked?'Found':'Missing',x+37.5,y+78,11,unlocked?cores[f].ink:'#86768e',600)
+    if(compact(c)){
+      txt(c,cores[f].name,x+37.5,y+59,20,ink,700,'center',69)
+      txt(c,shells[s].name,x+37.5,y+80,20,unlocked?cores[f].ink:'#786987',600,'center',69)
+      if(unlocked)done(c,x+63,y+12)
+    }else{
+      txt(c,cores[f].name+' '+shells[s].name,x+37.5,y+60,12,ink,700,'center',68)
+      txt(c,unlocked?'Found':'Missing',x+37.5,y+78,11,unlocked?cores[f].ink:'#86768e',600)
+    }
   }
   txt(c,'Secret recipes',38,498,17,ink,800,'left')
   txt(c,'Earn a taste',351,498,13,'#816490',500,'right')
@@ -144,9 +160,10 @@ export function journal(c,book,shell,core,count,bonus,tip) {
     if(picked)done(c,x+85,534)
     txt(c,bonus[i]?p.title:'Secret 0'+(i+1),x+50,588,14,ink,700,'center',92)
     txt(c,p.achievement,x+50,609,12,bonus[i]?p.ink:'#77677f',700,'center',92)
-    txt(c,bonus[i]?(picked?'Found':'Tap to play'):p.hint,x+50,626,11,bonus[i]?p.ink:'#786987',500,'center',94)
+    const clue=compact(c)?'Tap for tip':p.hint
+    txt(c,bonus[i]?(picked?'Found':'Tap to play'):clue,x+50,compact(c)?630:626,11,bonus[i]?p.ink:'#786987',500,'center',94)
   })
-  txt(c,tip||(count===collectionSize?'Full set · Candy master':'Each shell feels different'),195,673,14,violet,700)
+  txt(c,tip||(count===collectionSize?'Full set · Candy master':'Each shell feels different'),195,673,14,violet,700,'center',334)
 }
 
 export function pressButton(c,motion,burst,age,p,prize) {
@@ -155,8 +172,9 @@ export function pressButton(c,motion,burst,age,p,prize) {
   const shift=down?3:0
   if(!burst && !motion.chain && (!down||mix.drawing)){
     const text=mix.count?'Swipe '+(mix.beads.length-mix.count)+' more for a rainbow':'Swipe all six beads for a rainbow'
-    round(c,94,429,202,32,16,'#ffffffde')
-    txt(c,text,195,445,15,violet,800)
+    const small=compact(c)
+    round(c,small?24:94,429,small?342:202,32,16,'#ffffffde')
+    txt(c,text,195,445,15,violet,800,'center',small?323:360)
   }
   const x=burst?36:17,w=burst?318:201
   round(c,x,478,w,56,24,'#7444c6')
@@ -188,7 +206,10 @@ export function pressButton(c,motion,burst,age,p,prize) {
     const status=motion.chain?(motion.chain.progress<0.48?'Squish':'Bounce'):down?'Keep holding':'Let go'
     txt(c,status+'  '+Math.floor(pressure*100)+'%',118,502+shift,17,'#fff',800,'center',179)
   } else {
-    txt(c,'Tap to burst · Hold to squish',118,501,15,'#fff',800,'center',180)
+    if(compact(c)){
+      txt(c,'Tap to burst',118,491,20,'#fff',800)
+      txt(c,'Hold to squish',118,512,20,'#fff',800)
+    }else txt(c,'Tap to burst · Hold to squish',118,501,15,'#fff',800,'center',180)
   }
 }
 
@@ -202,13 +223,13 @@ export function resultCard(c,f,isNew,count,time,p,prize,t) {
   txt(c,count===collectionSize && isNew?'Set complete!':isNew?'New recipe!':'Popped!',195,175,27,p.ink,900)
   txt(c,f.effect || (time>=0.01?'Held '+time.toFixed(2)+' s':'Speed pop'),195,212,18,ink,700)
   const label=prize>=0?'Unlocked · '+rare[prize].achievement:'Recipes '+count+' / '+collectionSize
-  txt(c,label,195,247,15,violet,700)
+  txt(c,label,195,247,15,violet,700,'center',250)
   star(c,86,164,10,p.mid)
   star(c,304,164,10,p.mid)
   if(f.age>0.83 && !f.jet) {
     const y=327+3*Math.sin(t*4)
     round(c,79,y-30,232,31,15,'#ffffffdc')
-    txt(c,'Tap for sparks or drag the filling up',195,y-14,15,ink,700)
+    txt(c,compact(c)?'Tap or drag upward':'Tap for sparks or drag the filling up',195,y-14,15,ink,700)
     stroke(c,[195,y+23,195,y+5],2.5,p.ink)
     stroke(c,[188,y+12,195,y+5,202,y+12],2.5,p.ink)
   }

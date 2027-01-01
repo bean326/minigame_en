@@ -71,7 +71,7 @@ function plate(c) {
   c.restore()
 }
 
-export function room(c) {
+export function room(c,lobby=false) {
   c.fillStyle=gradient(c,0,0,0,230,'#65bd9e','#a0debe','#d2f4d6','#c5eed2')
   c.fillRect(0,0,390,235)
   for(let i=0;i<11;i++) {
@@ -118,7 +118,14 @@ export function room(c) {
   }
   cutlery(c,14,-1)
   cutlery(c,376,1)
-  plate(c)
+  if(lobby){
+    c.save()
+    c.translate(195,344)
+    c.scale(.70,.70)
+    c.translate(-195,-419)
+    plate(c)
+    c.restore()
+  }else plate(c)
 }
 
 export function paw(c,x,y,r,fill='#e08143') {
@@ -133,7 +140,7 @@ export function paw(c,x,y,r,fill='#e08143') {
   c.restore()
 }
 
-function face(c, kind, ear) {
+export function face(c, kind, ear) {
   if (kind === 'cat') {
     c.save()
     c.rotate(ear*0.035)
@@ -189,7 +196,7 @@ function face(c, kind, ear) {
   }
 }
 
-function heart(c,x,y,r,color) {
+export function heart(c,x,y,r,color) {
   c.save()
   c.translate(x,y)
   c.scale(r/14,r/14)
@@ -198,56 +205,272 @@ function heart(c,x,y,r,color) {
   c.restore()
 }
 
+// 每次结算以落盘为起点，先蓄力，再抬头，余动逐渐收住。
+function pulse(t,start,duration) {
+  const u=(t-start)/duration
+  return u>0&&u<1?Math.sin(Math.PI*u)**2:0
+}
+
+// 起跳之前给耳朵和厨师帽腾出空间，按游戏时间平滑复位。
+export function cheerSpace(act){
+  if(!act)return 0
+  const height={perfect:17,master:14,great:8}[act.tier]
+  if(!height)return 0
+  const p=Math.max(0,Math.min(1,act.elapsed/.18,(2.14-act.elapsed)/.32))
+  return height*p*p*(3-2*p)
+}
+
+function gesture({tier,elapsed,call},kind,mood,idle) {
+  const dog=kind==='dog'
+  const time=elapsed-(dog ? .078 : kind==='bunny' ? .14 : 0)
+  const dip=pulse(time,0,.16),rise=pulse(time,.09,.35),echo=pulse(time,.418,.29)
+  const joy=tier==='perfect'||tier==='master'
+  const lean=kind==='cat'?1:-1
+  const lift=tier==='perfect'?17:tier==='master'?13:tier==='great'?8:tier==='good'?3.5:0
+  const wave=joy ? pulse(time,.48,.41)+.84*pulse(time,.945,.39)
+    +(tier==='perfect' ? .74*pulse(time,1.355,.36) : 0) : 0
+  const land=lift?pulse(time,.39,.16)+(joy ? .75*pulse(time,.835,.16)+.55*pulse(time,1.285,.14):0):0
+  const bounce=lift?Math.max(rise+wave,call*.75):0
+  const hop=lift?lift*bounce+2*call-5*dip-3.5*land:call*2.8-2*dip
+  const tilt=mood<0 ? -.16 : mood===3 ? .082 : tier==='good' ? .07 : joy ? .045 : 0
+  return {
+    hop,joy,bounce,
+    ear:idle*.6+(mood<0?-1.7:.2)+2.9*rise-1.8*echo+call*2.8+wave*2.7-land*2,
+    tilt:lean*(tilt+.052*(rise-echo)+.05*call-.145*wave),
+    squash:lift ? .108*dip+.075*land-.036*bounce : .05*dip-.022*rise+.017*echo-.018*call,
+    paw:lift?(joy?18:tier==='great'?10:5)*bounce+3*call:3*rise+echo*2+call*4
+  }
+}
+
+// 星光和小爱心往两边散开，空出中间的慢镜入口。
+function cheerBurst(c,x,y,outer,elapsed,perfect){
+  for(let i=0;i<(perfect?6:4);i++){
+    const p=(elapsed-.12-(i%3)*.105-Math.floor(i/3)*.82)/.65
+    if(p<=0||p>=1)continue
+    const radius=Math.sin(p*Math.PI)**.65
+    const dx=outer*(48+21*p+[0,10,-8][i%3])
+    const dy=-12-(i%3)*6-46*p
+    if(i%3===1)heart(c,x+dx,y+dy,8*radius,'#ff6985')
+    else{
+      shine(c,x+dx,y+dy,11*radius,'#fffceb')
+      shine(c,x+dx,y+dy,7.7*radius,'#ffb92f')
+    }
+  }
+}
+
+function reactionMark(c,kind,x,y,r,mood,act,idle) {
+  const {tier,elapsed,call}=act
+  const outer=x<195?-1:1
+  const accent=pulse(elapsed,.04,.53)
+  if(r===1&&(tier==='perfect'||tier==='master'))cheerBurst(c,x,y,outer,elapsed,tier==='perfect')
+  c.save()
+  c.translate(x+outer*54*r,y-30*r)
+  c.scale(r,r)
+  if(mood<0){
+    if(tier==='ask'){
+      c.rotate(outer*(.13+.12*call))
+      path(c,'M-5 -4 C-5 -12 7 -11 6 -4 Q6 -1 2 1 Q0 2 0 4',null,'#fff6e0',6)
+      path(c,'M-5 -4 C-5 -12 7 -11 6 -4 Q6 -1 2 1 Q0 2 0 4',null,'#87452c',3.1)
+      dot(c,0,9,3.4,'#fff6e0')
+      dot(c,0,9,1.9,'#87452c')
+    }else{
+      c.rotate(.15*idle+.23*call)
+      path(c,'M-8 4 Q-10 -7 1 -6 Q11 -4 6 2 Q0 8 -4 1 Q-4 -3 0 -2 Q9 0 9 7',null,'#fff7ea',5)
+      path(c,'M-8 4 Q-10 -7 1 -6 Q11 -4 6 2 Q0 8 -4 1 Q-4 -3 0 -2 Q9 0 9 7',null,'#735783',2.6)
+    }
+  }else if(mood===3){
+    path(c,'M1 -9 Q13 7 1 8 Q-9 6 1 -9','#82dcef','#fff9e7',2)
+    dot(c,-1,3,1.45,'white')
+  }else if(tier==='perfect'||tier==='master'){
+    heart(c,0,0,8+.6*idle+3*call+2*accent,'#f65158')
+    if(tier==='perfect'){
+      shine(c,outer*11,14,5.5+1.4*idle+3*call,'#fffce4')
+      shine(c,outer*11,14,3.5+idle+2*call,'#ffc52a')
+      shine(c,-outer*98,0,5.3-idle+2*accent,'#fff7a1')
+    }
+  }else if(tier==='great'){
+    heart(c,0,0,5.4+.45*idle+1.8*call,'#ff7772')
+  }else if(elapsed<.82){
+    c.globalAlpha*=Math.max(0,Math.min(1,(.82-elapsed)*4))
+    shine(c,outer*2,6,4+accent*3,'#fffcdb')
+  }
+  if(call>.08){
+    c.globalAlpha=call
+    c.translate(outer*(r<1?5:14),26)
+    c.scale(outer*(.8+.24*call),.8+.24*call)
+    const arcs='M1 -4 Q5 0 2 5 M7 -8 Q14 -1 9 9'
+    path(c,arcs,null,'#fff8de',5)
+    path(c,arcs,null,mood<0?'#896498':'#df743f',2.2)
+  }
+  c.restore()
+}
+
+// 用这一盘的游戏时钟，划空、松手、回到前台都不会重放委屈动作。
+export function poutWeight(age){
+  if(age==null||age<=0||age>=3.6)return 0
+  const n=Math.min(1,age/.23,(3.6-age)/.62)
+  return n*n*(3-2*n)
+}
+
+function foldedPaws(c,x,p,t){
+  c.save()
+  c.translate(x,218-7*p+p*Math.sin(t*4))
+  for(const s of [-1,1]){
+    c.save()
+    c.scale(s,1)
+    c.rotate(-.29*p)
+    const dx=23-35*p
+    dot(c,23,7,13,'#6b21172c',7)
+    if(p>.08){
+      c.beginPath()
+      c.moveTo(26,3)
+      c.quadraticCurveTo(20,7,dx,1)
+      c.strokeStyle=brown
+      c.lineWidth=18
+      c.stroke()
+      c.strokeStyle='#ffa74c'
+      c.lineWidth=13
+      c.stroke()
+    }
+    dot(c,dx,1,13,brown,11)
+    dot(c,dx,1,10.5,'#fff3dd',8.5)
+    path(c,`M${dx-5} 3v4 M${dx+1} 4v3`,null,'#d08c68',1.5)
+    c.restore()
+  }
+  c.restore()
+  // 小猫扭头、哼气，过一会儿再偷偷看回来。
+  const f=Math.min(1,Math.max(0,(t-.38)/.75))
+  if(f>0&&f<1){
+    c.save()
+    c.translate(x-44-17*f,183-14*f)
+    const size=Math.sin(Math.PI*f)
+    c.scale(size,size)
+    path(c,'M8 3 Q0 9 -5 5 C-19 6 -17 -10 -8 -9 C-5 -18 9 -11 6 -4 Q3 1 8 3Z','#fff9eb','#cda786',1.6)
+    c.restore()
+  }
+}
+
 // 不同顾客分别歪头、垂耳或蹦跳，眼睛跟随刀尖。
-export function pet(c, kind, x, t, mood, gaze, r, tracking) {
+export function pet(c, kind, x, t, mood, gaze, r, tracking,act,headroom=0,waiting=null) {
   const cat = kind === 'cat', dog = kind === 'dog'
+  const pout=poutWeight(waiting)
+  const peek=pout?pulse(waiting,1.5,1.15):0
+  if(pout){
+    x+=(cat?-5:3)*pout
+    if(cat)gaze=gaze*(1-pout)+pout*(-1+2*peek)
+  }
   const idle = Math.sin(t*2.6+x*0.09), wobble=Math.sin(t*(dog?9:6)+x)
-  const stuffed=mood===3
-  const hop = stuffed?-2+Math.max(0,wobble)*3:mood>0 ? Math.abs(wobble)*6 : 0
-  const y = 189 + idle*2-hop+(mood<0?5:0)
-  const ear=mood<0?-2 : mood>0?wobble*3:tracking?1.5:idle
+  const tier=act?.tier,call=act?.call??0
+  const motion=act&&gesture(act,kind,mood,idle)
+  const stuffed=mood===3&&tier!=='ask'
+  const hop = motion?motion.hop:stuffed?-2+Math.max(0,wobble)*3:mood>0 ? Math.abs(wobble)*6 : 0
+  const headY=189 + idle*2-hop+(mood<0?5:0)+pout*(dog?13-4*peek:2)
+  const top=kind==='bunny'?190:cat?186:181
+  const y=motion&&mood>0?Math.max(top-headroom,headY):motion&&cat?Math.max(186,headY):headY
+  const bounce=motion?.bounce||0
+  if(bounce&&r===1)x+=(cat?-1:1)*bounce*5
+  const ear=motion?(cat?motion.ear*.54:motion.ear):mood<0?-2 : mood>0?wobble*3:tracking?1.5:idle
+  if(motion&&mood>0&&mood!==3&&y+29*r<216){
+    // 露出的胸口延伸至台面，腾空时头和爪子仍连在身上。
+    c.save()
+    c.translate(x,216)
+    c.scale(r,(216-y)/42)
+    path(c,'M-23 0 Q-22 -38 0 -36 Q22 -38 23 0',dog?'#eeb26c':cat?'#ffa852':'#fff5df',brown,2.6)
+    path(c,'M-13 0 Q-13 -24 0 -24 Q13 -24 13 0','#fff4d8')
+    c.restore()
+  }
   c.save()
   c.translate(x,y)
   c.scale(r,r)
-    if(stuffed)c.scale(1.06+.015*idle,.95)
-  c.rotate(0.031*idle + (mood<0 ? (cat?-0.12:0.12) : tracking ? gaze*0.12 : 0))
+  if(stuffed)c.scale(1.06+.015*idle,.95)
+  if(motion)c.scale(1+motion.squash,1-motion.squash)
+  c.rotate(0.031*idle + (motion?motion.tilt:mood<0 ? (cat?-0.12:0.12) : tracking ? gaze*0.12 : 0)
+    +pout*(cat?-.14+.1*peek:.13-.18*peek))
   dot(c,0,23,28,brown,11)
-  face(c,kind,ear)
-  const blinking = (t + x/55)%4.9 < 0.13
+  face(c,kind,ear-pout*(dog?5.7:1.7))
+  const blinking = (!act||act.elapsed>2.1)&&(t + x/55)%4.9 < 0.13
   for(const side of [-1,1]) {
     c.save()
     c.scale(side,1)
     dot(c,28,8,9,radial(c,28,8,10,'#ff846eaa','#ff786c0d'),6)
     path(c,'M26 7L25 10 M30 7L29 10',null,'#e3695377',1.4)
-      if(stuffed) {
-        dot(c,25,10,12,'#ffb09099',9)
-        path(c,'M22 -5 L11 -1 L22 1',null,brown,2.9)
-        path(c,'M29 4 Q39 12 27 17',null,'#df7046',1.6)
-      } else if (blinking || (mood > 0 && mood!==2)) {
+    if(cat&&pout>.24){
+      const sx=16+side*gaze*3.3
+      path(c,'M7 -3 L25 -3 Q24 8 14 6 Q9 5 7 -3Z','#fff6de',brown,1.8)
+      dot(c,sx,.3,4,brown,4.3)
+      dot(c,sx-1.2,-.6,1.25,'#fff')
+      path(c,'M6 -3 L26 -4 M9 -8 L20 -12',null,brown,2.5)
+      dot(c,25,12,9,'#f9855877',7)
+    }else if(dog&&pout>.24){
+      const sx=15+side*gaze*2.8
+      path(c,'M8 -14 Q14 -9 24 -11',null,brown,2.4)
+      dot(c,sx,0,8.6,brown,9)
+      dot(c,sx-2,-3,3.4,'#fff')
+      dot(c,sx+3,-.5,1.65,'#fff')
+      dot(c,sx,6,7.4,'#73dafa',2.8)
+      dot(c,sx-2,5,2.7,'white',1.1)
+      const f=(waiting*1.25+(side+1)*.24)%1
+      dot(c,22,8+f*12,2.7*Math.sin(Math.PI*f),'#72d6f4',3.7*Math.sin(Math.PI*f))
+    }else if(stuffed) {
+      dot(c,25,10,12,'#ffb09099',9)
+      path(c,'M22 -5 L11 -1 L22 1',null,brown,2.9)
+      path(c,'M29 4 Q39 12 27 17',null,'#df7046',1.6)
+    } else if(tier==='master'&&!blinking){
+      dot(c,16,-.7,8.8+bounce,brown,9.3+bounce)
+      heart(c,16,-.7,7.2+1.35*call+.8*bounce,'#ff4a60')
+      dot(c,26,8,8,'#fb755977',4.5)
+    } else if(tier==='good'&&!blinking){
+      const sx=16+side*gaze*2.8
+      dot(c,sx,.6,5.4,brown,6.3)
+      dot(c,sx-side*1.5,-1.9,1.9,'#fff')
+      path(c,'M12 -10 Q16 -13 20 -11',null,brown,1.7)
+    } else if(tier==='ask'&&mood===3){
+      path(c,'M10 0 Q16 3 22 0',null,brown,2.8)
+      path(c,'M12 -8 L21 -10',null,brown,1.8)
+    } else if (blinking || (mood > 0 && mood!==2 && tier!=='perfect')) {
       path(c,'M10 0 Q16 -10 22 0',null,brown,3)
     } else {
       const sx=16+gaze*2.5*side
-      const wide=tracking || mood<0 || mood===2
-      dot(c,sx,0,wide?7:6,'#422a25',wide?8:7)
+      const wide=tracking || mood<0 || mood===2 || tier==='perfect'
+      const glint=tier==='perfect'?1.4+1.35*bounce:0
+      dot(c,sx,0,(wide?7:6)+glint,'#422a25',(wide?8:7)+glint)
       dot(c,sx,4.2,3,'#b9663a',1.8)
-      if(mood===2)shine(c,sx,0,6,'#ffe270')
+      if(mood===2||tier==='perfect'){
+        shine(c,sx,0,6+call*1.5+glint,'#ffe270')
+        if(glint)dot(c,sx-3.4,-3.6,1.5,'#fff9e4')
+      }
       else {
         dot(c,sx-side*1.5,-2.5,2.2,'#fff')
         dot(c,sx+side*2,0,1,'#fff')
       }
       if (mood<0) {
         path(c,'M9 -13 Q14 -9 22 -11',null,brown,2.4)
-        dot(c,sx,6,4.5,'#a6f2ff',2.5)
-        dot(c,sx+1,8+(t*21)%12,2.5,'#77cbd8',3.3)
+        if(tier!=='ask'){
+          dot(c,sx,6,4.5,'#a6f2ff',2.5)
+          dot(c,sx+1,8+(t*21)%12,2.5,'#77cbd8',3.3)
+        }
       }
     }
     c.restore()
   }
-    if(stuffed) {
-      path(c,'M-7 14 Q-3 11 0 14 Q4 16 7 13',null,brown,2.5)
-    } else if (mood>0) {
+  if(pout>.24){
+    path(c,cat?'M-7 15 Q-4 10 0 15 Q3 19 7 14':'M-6 17 Q0 10 6 17',null,brown,2.5)
+  }else if(stuffed||tier==='ask'&&mood===3) {
+    path(c,'M-7 14 Q-3 11 0 14 Q4 16 7 13',null,brown,2.5)
+  } else if(act&&mood>0){
+    const smile=tier==='good' ? .39 : tier==='great' ? .63 : .79
+    c.save()
+    c.translate(0,11)
+    c.scale((dog?1.09:1)+.16*call+.14*bounce,smile+(1.14-smile)*call+.13*bounce)
+    path(c,'M-10 0 Q0 3 10 0 Q7 14 0 14 Q-7 14 -10 0','#74292c',brown,2.1)
+    if(tier!=='good'||call>.1)path(c,'M-5 9 Q0 5 5 9 Q0 16 -5 9','#ff9182')
+    c.restore()
+  } else if (mood>0) {
     path(c,'M-10 11 Q0 14 10 11 Q6 25 0 24 Q-6 25 -10 11','#95302c',brown,2)
     dot(c,0,20,5,'#ff8d83',dog ? 5+1.1*idle : 3)
+  } else if (mood<0&&call>.02){
+    dot(c,0,16,3.7+2*call,brown,1+5.2*call)
+    dot(c,0,16+3*call,3*call,'#fa958d',1.8*call)
   } else if (mood<0) {
     path(c,'M-6 18 Q0 11 6 18',null,brown,2.4)
   } else if(tracking) {
@@ -259,14 +482,19 @@ export function pet(c, kind, x, t, mood, gaze, r, tracking) {
   dot(c,0,7,dog?5:3.5,kind==='bunny'?'#ef887e':brown,dog?3.8:2.6)
   dot(c,-1.5,5.8,1,'#fff5e0')
   c.restore()
+  if(cat&&pout){foldedPaws(c,x,pout,waiting);return}
   for(const side of [-1,1]) {
-    const dx=x+side*23*r, dy=220-(mood>0?Math.max(0,wobble*side)*6:0)
+    const wave=motion?.joy?bounce:0
+    const lift=motion?motion.paw*(side===(cat?1:-1)?1:.52+.42*wave):mood>0?Math.max(0,wobble*side)*6:0
+    const dx=x+side*(23+8*wave+5*pout)*r, dy=220-lift+4*pout
     dot(c,dx,225,13*r,'#6b21172c',9*r)
     dot(c,dx,dy,13*r,brown,11*r)
     dot(c,dx,dy,10.6*r,cat?'#fff3dd':dog?'#fcd9a6':'#fff9ed',8.4*r)
-    path(c,`M${dx-3} ${dy+4}v3 M${dx+3} ${dy+4}v3`,null,'#d08c68',1.35)
+    if(wave>.25)paw(c,dx,dy,7*r*Math.min(1,(wave-.25)*3),'#e78271')
+    else path(c,`M${dx-3} ${dy+4}v3 M${dx+3} ${dy+4}v3`,null,'#d08c68',1.35)
   }
-    if(stuffed) {
+  if(act)reactionMark(c,kind,x,y,r,mood,act,idle)
+  else if(stuffed) {
       const side=x<195?-1:1
       for(let i=0;i<3;i++) {
         const p=(t*.91+i/3)%1

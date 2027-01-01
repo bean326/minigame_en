@@ -1,4 +1,4 @@
-import {round,txt} from '../../shared/paint.js'
+import {round,txt,compact} from '../../shared/paint.js'
 import {ink,dot,ring,trace,shine,path,radial} from './bakery.js'
 import {gradient} from './kitchen.js'
 import {tableCount} from './night.js'
@@ -174,7 +174,8 @@ export function nightSign(c,t,title,pressed) {
   round(c,-48,y+3,96,33,12,'#622539')
   round(c,-48,y,96,33,12,gradient(c,0,y,0,y+33,'#6b3960','#382445'),gold,1.8)
   const sign=title==='Night Market'
-  txt(c,title,sign?0:-6,y+16,14,'#fff0be',800,'center',sign?87:66)
+  const label=compact(c)?(sign?'Market':title.replace('Table ','#')):title
+  txt(c,label,sign?0:-6,y+16,14,'#fff0be',800,'center',sign?87:66)
   if(!sign)path(c,'M27 -1 L37 -1 L32 5 Z',gold)
   c.restore()
 }
@@ -188,16 +189,16 @@ export function tableMenu(c,table,best,pressed) {
   c.fillRect(0,0,390,780)
   round(c,18,91,354,593,22,gradient(c,0,91,0,688,'#3d2954','#5e3048'),'#efba73',2)
   txt(c,'Pick a table',195,132,24,'#fff2ba',900)
-  txt(c,'Five specials per table. Start with order one.',195,167,15,'#ffe4ce',600)
+  txt(c,compact(c)?'Five specials at each table':'Five specials per table. Start with order one.',195,167,15,'#ffe4ce',600)
   for(const [i,box] of tableBoxes().entries()) {
     const [x,y,w,h]=box
     const active=table===i+1,here=pressed===i+1
     round(c,x,y,w,h,14,here?'#fbc781':active?'#fff0bb':'#fff5dd',active?'#ffb43e':'#efc3a5',active?3:1)
     txt(c,'Table '+(i+1),x+w/2,y+25,17,ink,900)
     const record=best[i]
-    txt(c,record?'Best '+record.cuts+' cuts':active?'Restart':'Try  ›',x+w/2,y+53,14,record?'#14765d':'#a04b35',700)
+    txt(c,record?'Best '+record.cuts+(compact(c)?'':' cuts'):active?'Restart':'Try  ›',x+w/2,y+53,14,record?'#14765d':'#a04b35',700,'center',compact(c)?w-8:360)
   }
-  txt(c,'Each table keeps its shapes, fillings and portions.',195,571,14,'#ffdcab',500)
+  txt(c,compact(c)?'Each table has a fixed menu.':'Each table keeps its shapes, fillings and portions.',195,571,14,'#ffdcab',500)
   round(c,65,602,260,52,15,'#f4ba63')
   txt(c,'Continue',195,628,18,ink,800)
 }

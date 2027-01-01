@@ -7,7 +7,7 @@
 *{box-sizing:border-box}body{background:radial-gradient(ellipse at 50% 40%,#32213a,#080a10);margin:0;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;color:#ff9bc9;font:600 16px Arial,sans-serif}
 main{display:grid;place-items:center;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 canvas{display:block;width:min(100%,50vh);width:min(100%,(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))/2);height:auto;aspect-ratio:1/2;box-shadow:0 0 100px #0005;touch-action:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
-</style></head><body><main></main>
+</style></head><body><main>Loading…</main>
 <script>
 async function boot(){
   const preview=new URLSearchParams(location.search).has('cover')
@@ -15,7 +15,7 @@ async function boot(){
   if(!preview&&window.bridge){
     let timer
     try{
-      await Promise.race([window.bridge.initialize(),new Promise((_,reject)=>{
+      await Promise.race([window.bridge.initialize({"configFilePath":"./portal-bridge-config.json","sendAnalyticsEvents":false,"loadingScreenType":"none"}),new Promise((_,reject)=>{
         timer=setTimeout(()=>reject(new Error('Bridge timeout')),12000)
       })])
       sdk=window.bridge

@@ -193,7 +193,13 @@ export function portions(parts) {
   return units.map(n=>n/100)
 }
 
+const grades={perfect:'Perfect cut',master:'Slice master',great:'So precise!',good:'Just made it',miss:'A bit uneven'}
+
+export function grade(difference) {
+  return difference <= .1 ? 'perfect' : difference <= 1 ? 'master'
+    : difference <= 3 ? 'great' : difference <= 5 ? 'good' : 'miss'
+}
+
 export function rating(difference) {
-  return difference <= 0.1 ? 'Perfect cut' : difference <= 1 ? 'Slice master'
-    : difference <= 3 ? 'So precise!' : difference <= 5 ? 'Just made it' : 'A bit uneven'
+  return grades[grade(difference)]
 }

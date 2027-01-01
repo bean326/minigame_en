@@ -1,0 +1,12 @@
+This game uses Playgama Bridge (@playgama/bridge 2.5.4) by Playgama.
+The library and its use are covered by LGPL-3.0-or-later.
+See bridge-license.txt for the GNU Lesser General Public License, version 3,
+and GPL-3.0.txt for the accompanying GNU General Public License, version 3.
+
+Source code and build instructions for the distributed library:
+https://github.com/Playgama/bridge/tree/v2.5.4
+
+The unmodified library is loaded separately at runtime as playgama-bridge.js.
+You may replace it with an interface-compatible modified version.
+Modification of the library and reverse engineering to debug such
+modifications are permitted.

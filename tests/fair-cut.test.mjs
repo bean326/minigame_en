@@ -6,15 +6,18 @@ import { stage,totalStages,divide,mass,portions,inspectCut } from '../games/fair
 import { beginDuel,duelNumber,invitedDuel } from '../games/fair-cut/duel.js'
 import { nextPlate } from '../games/fair-cut/streak.js'
 import { nightMenu,tableCount } from '../games/fair-cut/night.js'
+import { guideLabels } from '../games/fair-cut/guide-labels.js'
 import { ticketNumber,ticketValue } from '../shared/invite.js'
 
 const bundle=gameScript(items.find(([id])=>id==='fair-cut'))
 
 // 运行实际打包脚本，透过触摸事件和画布文案检查游戏，不给游戏加测试后门。
-async function kitchen(storage=new Map(), day=1) {
+async function kitchen(storage=new Map(),day=1,advertisement={on(){}},{start=true}={}) {
+  // Simulate reopening on the next task, after the previous session's batched save.
+  await new Promise(setImmediate)
   const code=await bundle
   let frame,now=0
-  const events={},text=[],strokes=[]
+  const events={},text=[],strokes=[],messages=[]
   let line=[]
   const register=(name,fn)=>{events[name]=fn}
   const context=new Proxy({
@@ -42,8 +45,9 @@ async function kitchen(storage=new Map(), day=1) {
       storage:{get:async()=>JSON.stringify(Object.fromEntries(storage)),set:async(_,json)=>{
         for(const [key,value] of Object.entries(JSON.parse(json)))storage.set(key,value)
       }},
-      platform:{on(){},async sendMessage(){}},advertisement:{on(){}},
-      EVENT_NAME:{},PLATFORM_MESSAGE:{},setGameLoadingProgress(){}
+      platform:{on(){},async sendMessage(message){messages.push(message)}},advertisement,
+      INTERSTITIAL_STATE:{LOADING:'loading',OPENED:'opened'},
+      EVENT_NAME:{},PLATFORM_MESSAGE:{GAME_READY:'ready',GAMEPLAY_STARTED:'play',GAMEPLAY_STOPPED:'stop'},setGameLoadingProgress(){}
     }
   })
   function draw(ms=0) {
@@ -63,7 +67,9 @@ async function kitchen(storage=new Map(), day=1) {
     touch('up',u,v)
     return draw(ms)
   }
-  return {draw,touch,strokes,click:(x,y)=>swipe(x,y,x,y),cut:(x,y,u,v)=>swipe(x,y,u,v,750)}
+  const click=(x,y)=>swipe(x,y,x,y)
+  if(start)click(195,510)
+  return {draw,touch,strokes,click,messages,cut:(x,y,u,v)=>swipe(x,y,u,v,750)}
 }
 
 const classic=[
@@ -75,6 +81,191 @@ const special=[
   [31,432,359,432],[31,430,359,430],[31,420,359,420],[246,264,144,576],
   [31,451,359,451],[31,375,359,375],[30,396,342,497],[31,381,359,381]
 ]
+
+const lobby=storage=>kitchen(storage,1,undefined,{start:false})
+const progressOnly=storage=>new Map([...storage].filter(([key])=>key!=='fair-cut.guide.v1'))
+
+test('英文玩法手册可从首页翻看九页，不进入关卡或改变新用户提示',async()=>{
+  const storage=new Map(),g=await lobby(storage)
+  const pages=guideLabels.pages
+  assert.equal(pages.length,9)
+  let screen=g.click(33,33)
+  for(let i=0;i<pages.length;i++){
+    if(i)screen=g.click(300,603)
+    for(const line of pages[i])assert.ok(screen.includes(line),line)
+  }
+  assert.ok(g.click(90,603).includes(pages[7][0]))
+  assert.match(g.click(195,690),/Start.*Levels.*My scores/)
+  assert.deepEqual(g.messages,['ready'])
+  assert.equal(storage.size,0)
+  assert.ok(g.click(195,510).includes(guideLabels.hints.basic))
+  g.touch('down',15,420)
+  g.touch('move',175,420)
+  assert.doesNotMatch(g.draw(),/Skip/)
+  g.touch('cancel',175,420)
+  assert.ok(g.draw().includes(guideLabels.hints.basic))
+  // The non-modal tutorial must never swallow a real cut.
+  assert.match(g.cut(...classic[0]),/Perfect cut/)
+  assert.doesNotMatch(g.draw(),/Skip/)
+})
+
+test('手册第一张可在真实首关反复练习，第二张无隐藏入口，跳过和离开不改新老存档或请求广告',async()=>{
+  const old=new Map([
+    ['fair-cut.bakery.v1',JSON.stringify({resume:2,best:[1.4,1.1],current:[1.4,1.1],perfect:7})],
+    ['fair-cut.guide.v1','127']
+  ])
+  for(const storage of [new Map(),old]){
+    const before=new Map(storage),requests=[]
+    const g=await kitchen(storage,1,{on(){},isInterstitialSupported:true,showInterstitial:slot=>requests.push(slot)},{start:false})
+    assert.match(g.click(33,33),/Replay tutorial/)
+    assert.doesNotMatch(g.click(300,603),/Replay tutorial/)
+    assert.match(g.click(195,527),/Collect paws/)
+    g.click(90,603)
+    const screen=g.click(195,527)
+    assert.match(screen,/Practice · No scores saved.*Back to guide.*Try again.*Skip/)
+    assert.doesNotMatch(screen,/Levels|Orders|Night Market|Replay|Rush/)
+    assert.match(g.draw(1100),/Cake, please!.*Half each!/)
+    assert.doesNotMatch(g.click(245,33),/Skip/)
+    const result=g.cut(...classic[0])
+    assert.match(result,/50\.00% 50\.00%/)
+    assert.match(result,/Perfect cut/)
+    assert.doesNotMatch(g.draw(2000),/Next|Best|Replay|Levels|Orders|Night Market|Rush/)
+    assert.doesNotMatch(g.click(195,295),/0\.25×/)
+    assert.match(g.click(274,710),/Skip/)
+    assert.doesNotMatch(g.draw(5200),/Skip/)
+    assert.doesNotMatch(g.draw(400),/Skip/)
+    g.click(195,380)
+    assert.match(g.draw(2000),/Try again/)
+    assert.match(g.click(95,710),/How to play.*Your first cut.*Replay tutorial/)
+    assert.match(g.click(195,527),/Skip/)
+    assert.match(g.click(33,33),before.size?/Continue.*Level 3/:/Start.*Levels/)
+    await new Promise(setImmediate)
+    assert.deepEqual(storage,before)
+    assert.deepEqual(requests,[])
+    const level=g.click(195,510)
+    assert.match(level,before.size?/Pizza Minus One/:/Strawberry Cake.*Skip/)
+  }
+})
+
+test('普通、三等分及五种快捷玩法的引导可跳过，重开与重载不再重复',async()=>{
+  const storage=new Map(),g=await lobby(storage)
+  for(const [key,x,y] of [['basic',195,510],['daily',51,689],['duel',123,689],['streak',195,689],['orders',267,689],['night',339,689],['triple',115,592]]){
+    let screen=g.click(x,y)
+    if(key==='triple')screen=g.click(112,597)
+    assert.ok(screen.includes(guideLabels.hints[key]),key+' '+screen)
+    assert.doesNotMatch(g.click(245,33),/Skip/)
+    g.click(33,33)
+    g.click(269,464)
+  }
+  const reopened=await lobby(storage)
+  assert.equal(storage.get('fair-cut.guide.v1'),'127')
+  assert.doesNotMatch(reopened.click(195,510),/Skip/)
+  reopened.click(33,33)
+  reopened.click(269,464)
+  assert.doesNotMatch(reopened.click(195,689),/Skip/)
+})
+
+test('首页先展示全部入口，开始后才上报游玩，回首页确认可取消且不触发落刀',async()=>{
+  const storage=new Map(),g=await lobby(storage)
+  assert.match(g.draw(),/Fair Cut.*Start.*Levels.*My scores.*Daily.*Duel.*Rush.*Orders.*Market/)
+  assert.deepEqual(g.messages,['ready'])
+  for(const [x,y] of [[96,183],[296,181],[195,332]])assert.match(g.click(x,y),/Start/)
+  g.touch('down',195,510)
+  g.touch('move',195,400)
+  g.touch('up',195,510)
+  assert.match(g.draw(),/Start/)
+  assert.equal(storage.size,0)
+  assert.match(g.click(195,510),/Strawberry Cake/)
+  assert.equal(g.messages.at(-1),'play')
+  g.touch('down',33,33)
+  g.touch('cancel',33,33)
+  g.touch('up',33,33)
+  assert.doesNotMatch(g.draw(),/Go home\?/)
+  assert.match(g.click(33,33),/Go home\?.*Resume.*Go home/)
+  assert.equal(g.messages.at(-1),'stop')
+  assert.match(g.click(195,420),/Go home\?/)
+  assert.match(g.click(120,464),/Strawberry Cake/)
+  assert.equal(g.messages.at(-1),'play')
+  assert.match(g.cut(...classic[0]),/Perfect cut/)
+  g.click(33,33)
+  assert.match(g.click(269,464),/Continue.*Level 2/)
+  assert.match(g.click(279,595),/Levels cleared 1 \/ 14.*Paws 3 \/ 42.*Best gap 0.00%.*Perfect cuts 1/)
+  assert.match(g.click(195,680),/Continue.*Level 2/)
+  const reopened=await lobby(storage)
+  assert.match(reopened.click(195,510),/# 2.*Crescent Roll/)
+})
+
+test('从首页选关可直接返回，各模式和回放随时可回首页，保持已选普通关',async()=>{
+  const storage=new Map(),g=await lobby(storage)
+  assert.match(g.click(115,592),/What's cooking/)
+  assert.match(g.click(92,680),/Start.*Levels/)
+  g.click(115,592)
+  g.click(274,120)
+  assert.match(g.click(132,311),/Swimming Taiyaki/)
+  function goHome(){
+    assert.match(g.click(33,33),/Go home\?/)
+    assert.match(g.click(269,464),/Continue.*Special 3/)
+  }
+  goHome()
+  for(const [x,label] of [[51,/Daily Cookie/],[123,/Up next: P1 Cat/],[195,/Rush.*Plate 1/],[267,/Orders.*# 1 \/ 5/],[339,/Night Market.*Table 1/]]){
+    assert.match(g.click(x,689),label)
+    if(x===123)assert.match(g.click(276,711),/7-digit code/)
+    if(x===339)assert.match(g.click(195,182),/Table 12/)
+    goHome()
+  }
+  assert.match(g.click(195,510),/Swimming Taiyaki/)
+  g.click(70,710)
+  g.click(99,122)
+  g.click(135,195)
+  g.cut(...classic[0])
+  assert.match(g.click(195,295),/0\.25×/)
+  g.click(33,33)
+  g.draw(8000)
+  assert.match(g.click(125,470),/0\.25×.*Pause/)
+  g.click(33,33)
+  assert.match(g.click(269,465),/Continue.*Level 2/)
+  assert.match(g.click(195,510),/Crescent Roll/)
+})
+
+test('从首页启动五种玩法后可原路退出，既不修改普通闯关也不触发局间广告',async()=>{
+  const storage=new Map(),requests=[]
+  const g=await kitchen(storage,1,{on(){},isInterstitialSupported:true,showInterstitial:slot=>requests.push(slot)},{start:false})
+  for(const [x,exit] of [[51,279],[123,86],[195,86],[267,86],[339,86]]){
+    g.click(x,689)
+    assert.match(g.click(exit,712),/Start.*Levels.*My scores/)
+  }
+  await new Promise(setImmediate)
+  assert.equal(progressOnly(storage).size,0)
+  g.click(51,689)
+  g.cut(15,420,375,420)
+  g.draw(500)
+  assert.match(g.click(79,710),/Start.*Levels.*My scores/)
+  assert.deepEqual(requests,[])
+  // Starting from a normal level preserves that level as the return destination.
+  g.click(195,510)
+  openDaily(g)
+  assert.match(g.click(273,710),/Strawberry Cake.*Rush/)
+})
+
+test('结算停留和无效触摸不会请求广告，点下一关才请求，无填充仍能继续',async()=>{
+  const requests=[]
+  let emit
+  const game=await kitchen(new Map(),1,{
+    isInterstitialSupported:true,
+    on(_,fn){emit=fn},
+    showInterstitial(slot){requests.push(slot);emit('loading');emit('failed')}
+  })
+  game.cut(...classic[0])
+  assert.match(game.draw(3000),/Next/)
+  game.click(19,311)
+  game.touch('down',275,710)
+  game.touch('cancel',275,710)
+  assert.equal(requests.length,0)
+  assert.match(game.click(275,710),/# 2/)
+  assert.deepEqual(requests,['round_end'])
+  game.draw(3000)
+  assert.equal(requests.length,1)
+})
 
 test('偏心孔洞不计重、无切面，夹心与外层沿同一刀线分配',()=>{
   const donut=stage(8)
@@ -118,7 +309,8 @@ test('经典八关和主厨特调六关可通关，重玩与重新加载保留�
     assert.match(game.click(92,710),new RegExp(total*3+' / '+total*3))
   }
   const reopened=await kitchen(storage)
-  assert.match(reopened.click(92,710),/24 \/ 24/)
+  assert.match(reopened.click(92,710),/18 \/ 18/)
+  assert.match(reopened.click(97,124),/24 \/ 24/)
   assert.match(reopened.click(272,124),/18 \/ 18/)
 })
 
@@ -236,7 +428,7 @@ test('手指微抖按原落点切，走远又折返、点击空洞或已分出�
   assert.match(game.click(145,418),/Avoid the berries/)
 })
 
-test('首页接五单，大小份按需求分配，避开蓝莓，成绩卡回放本局最准的一刀',async()=>{
+test('普通关接五单，大小份按需求分配，避开蓝莓，成绩卡回放本局最准的一刀',async()=>{
   const storage=new Map(), game=await kitchen(storage)
   game.click(195,420)
   game.click(90,710)
@@ -274,7 +466,9 @@ test('首页接五单，大小份按需求分配，避开蓝莓，成绩卡回�
   assert.match(reopened.click(295,710),/Best 5 cuts/)
   assert.match(reopened.click(195,420),/Make the small piece smaller.*Retry/)
   assert.match(reopened.click(270,710),/Used 1 cut/)
-  assert.match(reopened.cut(370,380,20,380),/29\.98% 70\.02%.*Next/)
+  const served=reopened.cut(370,380,20,380)
+  assert.match(served,/29\.98% 70\.02%/)
+  assert.match(served,/Next/)
   await new Promise(setImmediate)
   assert.equal(storage.get('fair-cut.bakery.v1'),before)
 })
@@ -291,7 +485,7 @@ test('连切每组保留首盘并变换顺序，同一局次的盘面可重现',
   }
 })
 
-test('首页单击直达极限连切，十一盘轮换提速，失手、重试和重新打开不影响闯关及每日记录',async()=>{
+test('普通关单击直达极限连切，十一盘轮换提速，失手、重试和重新打开不影响闯关及每日记录',async()=>{
   const storage=new Map()
   const game=await kitchen(storage)
   assert.doesNotMatch(game.draw(),/Duel|Code/)
@@ -384,7 +578,7 @@ test('双人同题交接无成绩和刀痕，揭晓真实刀线，轮换先手�
   game.click(195,420)
   game.click(70,710)
   await new Promise(setImmediate)
-  const before=new Map(storage)
+  const before=progressOnly(storage)
   assert.ok(before.size)
   assert.match(openDuel(game),/Up next: P1 Cat/)
   const handoff=game.click(195,420)
@@ -406,7 +600,7 @@ test('双人同题交接无成绩和刀痕，揭晓真实刀线，轮换先手�
   assert.match(game.cut(375,420,15,420),/It's a tie/)
   assert.match(game.click(90,710),/# 1 \/ 8.*Strawberry Cake/)
   await new Promise(setImmediate)
-  assert.deepEqual(storage,before)
+  assert.deepEqual(progressOnly(storage),before)
 })
 
 test('对切时无效划刀不消耗回合，等待不改变题目，交接可退出回到原关卡',async()=>{
@@ -414,6 +608,9 @@ test('对切时无效划刀不消耗回合，等待不改变题目，交接可�
   game.click(70,710)
   game.click(258,122)
   game.click(170,307)
+  await new Promise(setImmediate)
+  const before=progressOnly(storage)
+  assert.equal(JSON.parse(before.get('fair-cut.bakery.v1')).resume,10)
   assert.match(openDuel(game),/Crisp Taiyaki/)
   assert.match(game.click(45,310),/Up next: P1 Cat/)
   game.draw(5400)
@@ -425,7 +622,7 @@ test('对切时无效划刀不消耗回合，等待不改变题目，交接可�
   assert.match(game.click(195,420),/First cut sealed/)
   assert.match(game.click(96,714),/Swimming Taiyaki/)
   await new Promise(setImmediate)
-  assert.equal(storage.size,0)
+  assert.deepEqual(progressOnly(storage),before)
 })
 
 function enterTicket(game,code) {
@@ -438,6 +635,8 @@ function enterTicket(game,code) {
 
 test('另一台设备输入七位题号，揭晓同题成绩和本人的刀线，重试、退出均不改个人进度',async()=>{
   const storage=new Map(), host=await kitchen(), guest=await kitchen(storage)
+  await new Promise(setImmediate)
+  const before=progressOnly(storage)
   openDuel(host)
   const handoff=host.cut(110,239,110,591)
   const code=handoff.match(/Code ([0-9]{7})/)[1]
@@ -470,7 +669,7 @@ test('另一台设备输入七位题号，揭晓同题成绩和本人的刀线�
   assert.match(guest.click(164,420),/It's a tie/)
   assert.match(guest.click(87,710),/# 1 \/ 8.*Strawberry Cake/)
   await new Promise(setImmediate)
-  assert.equal(storage.size,0)
+  assert.deepEqual(progressOnly(storage),before)
 })
 
 test('所有对切菜式都能还原误差到百分数的小数点后两位，不携带分量、刀线或未定义菜式',()=>{
@@ -565,7 +764,7 @@ test('十二桌六十单可以复刻，每单都能通过真实触摸完成，�
   const chooser=reopened.click(195,179)
   assert.equal(chooser.match(/Best 5 cuts/g).length,12)
   assert.match(reopened.click(298,486),/Table 12.*Best 5 cuts/)
-  assert.match(reopened.click(88,710),/Strawberry Cake.*Rush/)
+  assert.match(reopened.click(88,710),/Crescent Roll.*Rush/)
 })
 
 test('实切刀线、分量和高光回放一致，拖动、暂停和再次播放均不写入进度',async()=>{
@@ -574,7 +773,9 @@ test('实切刀线、分量和高光回放一致，拖动、暂停和再次播�
   game.click(189,454)
   const result=game.draw(730)
   assert.match(result,/29\.93% 70\.07%.*Replay/)
-  const first=game.click(195,183)
+  // 宠物放大时回放按钮跟着分量牌下移。点击原位置不能误进慢镜。
+  assert.doesNotMatch(game.click(195,183),/0\.25×/)
+  const first=game.click(195,295)
   assert.match(first,/Replay.*0\.25×.*29\.93% \/ 70\.07%.*Pause/)
   const trace=()=>game.strokes.filter(([x,y,u,v])=>Math.abs(y-454)<.001&&Math.abs(v-454)<.001&&u-x>110)
   const line=trace()
@@ -619,9 +820,11 @@ test('旧题号还原原菜式，甜甜圈反向划刀的慢镜保留两个刀�
   game.click(258,122)
   game.click(140,196)
   game.cut(370,420,22,420)
-  assert.match(game.click(195,183),/Replay.*Cherry Donut/)
+  assert.match(game.click(195,295),/Replay.*Cherry Donut/)
   const spans=game.strokes.filter(([x,y,u,v])=>Math.abs(y-420)<.001&&Math.abs(v-420)<.001&&x-u>15)
   assert.equal(spans.length,4)
   assert.ok(spans[0][2]>spans[2][0]+30)
   assert.match(game.click(90,710),/Cherry Donut.*Replay/)
+  game.draw(3500)
+  assert.match(game.click(195,183),/Replay.*Cherry Donut/)
 })

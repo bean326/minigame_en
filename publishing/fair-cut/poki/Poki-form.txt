@@ -1,0 +1,11 @@
+Game title
+Fair Cut
+
+Describe your game in a few sentences
+Can you split a cake into two pieces that weigh exactly the same? Drag a line to slice it, then see how close you came. A heavy filling can throw off a cut that looks perfect, and later challenges ask you to dodge blueberries or divide dessert three ways.
+
+What game engine did you use?
+Custom engine / framework (JavaScript and HTML5 Canvas)
+
+Why do you think your game is a good fit for Poki?
+You can make your first cut with a single tap or click. Seeing a 50.4% to 49.6% split makes you want to try again. Daily challenges and customer orders give returning players a new target.

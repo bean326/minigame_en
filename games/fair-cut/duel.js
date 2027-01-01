@@ -1,4 +1,4 @@
-import {round,txt} from '../../shared/paint.js'
+import {round,txt,compact} from '../../shared/paint.js'
 import {ink,dot,path,shine} from './bakery.js'
 import {gradient,paw,pet} from './kitchen.js'
 import {blade} from './effects.js'
@@ -138,7 +138,7 @@ export function sealed(c,t,match) {
   txt(c,'First cut sealed',195,482,17,ink,800)
   round(c,98,500,194,39,15,'#fff2c8','#cc8e46',1.6)
   txt(c,'Code',134,520,16,ink,700)
-  txt(c,duelNumber(match),216,520,25,team[1],900)
+  txt(c,duelNumber(match),compact(c)?224:216,520,25,team[1],900)
 }
 
 function segment(c,a,b,color,width) {
@@ -189,23 +189,25 @@ export function duelPanel(c,match,scene,model,detail,warn) {
     for(let i=0;i<2;i++) {
       const x=i?274:116, shot=match.shots[i]
       const who=match.invite!=null?(i?'Your':'Host'):'P'+(i+1)
-      txt(c,who+' off '+pct(shot.difference),x,629,16,team[i],900)
-      txt(c,shot.scores?shot.scores.map(pct).join(' / '):'Score only',x,658,14,ink,700)
+      const width=compact(c)?148:360
+      txt(c,who+' off '+pct(shot.difference),x,629,16,team[i],900,'center',width)
+      txt(c,shot.scores?shot.scores.map(pct).join(' / '):'Score only',x,658,14,ink,700,'center',width)
     }
     return
   }
   const who=names[match.player]
   if(scene==='handoff') {
     txt(c,'Pass to '+who,195,628,22,team[match.player],900)
-    txt(c,'Friends can enter the code on another device',195,660,15,ink,600)
+    txt(c,compact(c)?'Use this code on another device':'Friends can enter the code on another device',195,660,15,ink,600)
     return
   }
   const hint=model.berries?'Tap for a diagonal cut or drag. Avoid berries.':
     model.kind==='bar'?'Green filling weighs double. Tap or drag.':
     model.kind==='egg'?'Yolks weigh double. Tap or drag.':'Tap to cut across or drag. Closest split wins.'
   txt(c,match.invite!=null?'Your turn':'Up next: '+who,195,628,22,team[match.player],900)
-  txt(c,detail||hint,195,660,15,warn?team[0]:ink,600)
+  const short=model.berries?'Avoid berries. Cut diagonally.':model.kind==='bar'?'Green filling weighs double':model.kind==='egg'?'Yolks weigh double':'Tap or drag. Closest split wins.'
+  txt(c,detail||(compact(c)?short:hint),195,660,15,warn?team[0]:ink,600,'center',compact(c)?317:360)
   if(!match.shots[1-match.player])return
   paw(c,173,713,9,team[match.player])
-  txt(c,match.invite!=null?'Score only':'Pass and play · One cut each',268,713,15,ink,700,'center',157)
+  txt(c,match.invite!=null?'Score only':compact(c)?'One cut each':'Pass and play · One cut each',268,713,15,ink,700,'center',157)
 }

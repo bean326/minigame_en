@@ -344,6 +344,24 @@ test('泡泡膜按划线路径逐格计数，不重复按破，切换材料保�
   assert.match(a.frame(),/Bubbles  0 \/ 25/)
 })
 
+test('清空泡泡纸后切换标签和看图鉴不触发插屏，明确重玩只触发一次',()=>{
+  const a=game()
+  a.tap(148,582)
+  swipeSheet(a)
+  assert.match(a.frame(.7),/Again/)
+  for(const x of [60,148]){
+    assert.notEqual(a.pointer('down',x,580),'next-round')
+    a.pointer('up',x,580)
+  }
+  assert.notEqual(a.pointer('down',250,639),'next-round')
+  a.pointer('up',250,639)
+  a.tap(12,160)
+  assert.equal(a.pointer('down',195,499),'next-round')
+  assert.notEqual(a.pointer('up',195,499),'next-round')
+  assert.notEqual(a.pointer('down',195,499),'next-round')
+  assert.match(a.frame(),/Bubbles  0 \/ 25/)
+})
+
 test('冰壳轻点留裂纹、重击震落相邻冰片，取消蓄力不落锤',()=>{
   const a=game()
   a.tap(240,578)

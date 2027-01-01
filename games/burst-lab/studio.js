@@ -1,5 +1,5 @@
 import {saves} from '../../shared/platform.js'
-import {hit,round,txt} from '../../shared/paint.js'
+import {compact,hit,round,txt} from '../../shared/paint.js'
 import {tau,flavors,clamp} from './candy.js'
 import {glaze,gradient,oval,star,stroke} from './shapes.js'
 import {backdrop,header} from './ui.js'
@@ -12,10 +12,13 @@ const stampKey='burst-lab:stamps:v1'
 const materials=[
   {name:'Candy',color:'#e23d81',theme:0},
   {name:'Bubbles',color:'#7345d6',theme:3,make:bubbleWrap,reset:'New wrap',
+    labels:['Pop a|sheet','Pop 12 in|one swipe','One swipe|clear'],
     goals:['Pop a sheet','Pop 12 in one swipe','One swipe clear']},
   {name:'Ice',color:'#107aa9',theme:5,make:iceRescue,reset:'New ice',
+    labels:['Save the|penguin','Break 3|in one hit','Save in|3 hits'],
     goals:['Save the penguin','Break 3 in one hit','Save in 3 hits']},
   {name:'Cheese',color:'#bd5719',theme:1,make:cheesePull,reset:'More',
+    labels:['Tear all|3 slices','Pull|diagonally','Finish in|3 pulls'],
     goals:['Tear all 3 slices','Pull diagonally','Finish in 3 pulls']}
 ]
 
@@ -83,10 +86,12 @@ function showSet(c,index,y,book) {
     const lit=book&(1<<((index-1)*3+i))
     if(lit)count++
     const x=83+i*112
-    stamp(c,x,y+50,index,i,lit,21)
-    txt(c,m.goals[i],x,y+90,13,lit?m.color:'#655873',700,'center',99)
+    const small=compact(c)
+    stamp(c,x,y+(small?41:50),index,i,lit,small?18:21)
+    const lines=small?m.labels[i].split('|'):[m.goals[i]]
+    lines.forEach((line,j)=>txt(c,line,x,y+(small?76+j*20:90),13,lit?m.color:'#655873',700,'center',99))
   }
-  txt(c,m.name+' Stamps '+count+' / 3',34,y,16,ink,800,'left')
+  txt(c,m.name+(compact(c)?'  ':' Stamps ')+count+' / 3',34,y,16,ink,800,'left')
 }
 
 function album(c,book,count) {
@@ -103,7 +108,7 @@ function album(c,book,count) {
     showSet(c,i,y,book)
     txt(c,'Play ›',343,y,15,purple,800,'right')
   }
-  txt(c,count===9?'All stamps earned!':'Three toys. Nine stamps. Try them all!',195,644,16,purple,800)
+  txt(c,count===9?'All stamps earned!':compact(c)?'Try all three toys!':'Three toys. Nine stamps. Try them all!',195,644,16,purple,800)
 }
 
 function readStamps(){
@@ -174,7 +179,7 @@ export function createStudio(c,sfx) {
     round(c,23,476,344,56,22,'#aa89de4d')
     round(c,23,472,344,56,22,current.done?purple:'#ffffffed','#fff',1.3)
     if(current.done){
-      txt(c,hint+'  ·  Again ›',195,500,17,'#fff',800)
+      txt(c,hint+'  ·  Again ›',195,500,17,'#fff',800,'center',324)
     }else{
       txt(c,hint,195,494,17,ink,800,'center',316)
       round(c,52,512,286,6,3,'#e8e1f0')

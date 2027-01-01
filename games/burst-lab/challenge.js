@@ -1,5 +1,5 @@
 import {saves} from '../../shared/platform.js'
-import {round,txt,hit} from '../../shared/paint.js'
+import {compact,round,txt,hit} from '../../shared/paint.js'
 import {clamp,tau,centerX,centerY,flavors,explode,updatePieces} from './candy.js'
 import {makeBody} from './body.js'
 import {drawCandy} from './glass.js'
@@ -122,13 +122,13 @@ function feedbackLabel(c,r) {
     text=q.timedOut?'It got away!':!q.hit?'So close! Aim for gold':(q.chain?'Chain pop!':q.perfect?'Bullseye!':'Hit!')+'  +'+q.points
     color=q.hit?berry:violet
   } else if(!r.history.length) {
-    text='Tap the star to start. Take your time.'
+    text=compact(c)?'Tap the star to start.':'Tap the star to start. Take your time.'
   } else if(r.history[r.history.length-1].chain) {
     text='Bonus! Bigger targets'
     color=berry
   } else text=r.combo%3===2?'One more hit for a bonus!':'Tap the star. One shot per candy!'
   round(c,38,509,314,42,21,'#ffffffd1')
-  txt(c,text,195,530,18,color,800)
+  txt(c,text,195,530,18,color,800,'center',300)
 }
 
 function results(c,r,best,record,t) {
@@ -146,7 +146,7 @@ function results(c,r,best,record,t) {
   txt(c,r.score+' pts',195,274,37,berry,900)
   txt(c,'Best '+best+' pts',195,321,17,violet,800)
   round(c,40,351,310,102,22,'#f4edff')
-  txt(c,'Hit! '+r.hits+' / '+shots+'    Bullseye! '+r.perfect+'    Chains '+r.chains+' ',195,381,15,ink,700)
+  txt(c,'Hit! '+r.hits+' / '+shots+'    Bullseye! '+r.perfect+'    Chains '+r.chains+' ',195,381,15,ink,700,'center',298)
   r.history.forEach((shot,i)=>{
     const x=69+i*36,y=420
     oval(c,x,y,14,14,shot.chain?'#ff9354':shot.hit?'#9866ed':'#ded1ef')
@@ -157,7 +157,7 @@ function results(c,r,best,record,t) {
   const next=goals.find(v=>r.score<v)
   const nudge=next?'Earn '+(next-r.score)+' more for the next star'
     :r.score<maxScore?'Just '+(maxScore-r.score)+' points from perfect!':'Eight bullseyes! Try a new batch.'
-  txt(c,nudge,195,487,16,violet,700)
+  txt(c,nudge,195,487,16,violet,700,'center',334)
   round(c,26,553,338,60,25,'#673fc7')
   round(c,26,548,338,60,25,gradient(c.createLinearGradient(36,548,355,604),'#9754eb','#7446e6'))
   txt(c,'New batch',195,578,20,'#fff',800)

@@ -1,4 +1,4 @@
-import {round,txt} from '../../shared/paint.js'
+import {round,txt,compact,wrap} from '../../shared/paint.js'
 import {dot,ink,path,shine,red} from './bakery.js'
 import {gradient,paw} from './kitchen.js'
 
@@ -50,7 +50,7 @@ export function orderSpeech(c,x,i,order) {
   c.translate(x,y)
   path(c,'M-6 -14 L-1 -21 L6 -14','#fffae9',colors[i],2)
   c.restore()
-  txt(c,'Wants '+(i?100-order.cat:order.cat)+'%',x,y,15,colors[i],900,'center',90)
+  txt(c,(compact(c)?'':'Wants ')+(i?100-order.cat:order.cat)+'%',x,y,15,colors[i],900,'center',90)
 }
 
 export function orderPanel(c,batch,outcome,detail,warn,record) {
@@ -64,11 +64,16 @@ export function orderPanel(c,batch,outcome,detail,warn,record) {
       (small>goal?'Make the small piece smaller':'Make the small piece bigger')
     hint='Goal '+order.cat+'% / '+(100-order.cat)+'%   ·   Off '+pct(outcome.diff)
   }
-  txt(c,title,195,627,21,outcome?(outcome.win?green:red):ink,900,'center',312)
-  txt(c,hint,195,659,15,warn?red:ink,600,'center',317)
+  if(compact(c)&&!outcome){
+    txt(c,title,195,619,21,ink,900)
+    wrap(c,hint,195,645,318,22,20,warn?red:ink,600,'center',2)
+  } else {
+    txt(c,title,195,627,21,outcome?(outcome.win?green:red):ink,900,'center',312)
+    txt(c,hint,195,659,15,warn?red:ink,600,'center',317)
+  }
   if(!outcome) {
     txt(c,'Error ≤ '+order.limit+'%',271,703,15,green,800)
-    const count=cuts?'Used '+cuts+(cuts===1?' cut':' cuts'):record?'Best '+record.cuts+' cuts':'Minimize your cuts'
+    const count=cuts?'Used '+cuts+(cuts===1?' cut':' cuts'):record?'Best '+record.cuts+' cuts':compact(c)?'Use fewer cuts':'Minimize your cuts'
     txt(c,count,271,727,14,ink,600,'center',148)
   }
   for(let i=0;i<batch.menu.length;i++)paw(c,161+i*17,238,6.8,i<hits?green:'#fff2ca')

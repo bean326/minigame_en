@@ -1,4 +1,4 @@
-import {round,txt} from '../../shared/paint.js'
+import {round,txt,compact} from '../../shared/paint.js'
 import {ink,red,path,dot,shine} from './bakery.js'
 import {gradient} from './kitchen.js'
 import {blade} from './effects.js'
@@ -65,8 +65,9 @@ export function streakBadge(c,run,time,won,age) {
   const pulse=won&&age<.45 ? .14*Math.sin(age/.45*Math.PI) : 0
   c.scale(1+pulse,1+pulse)
   flame(c,0,-12+1.2*Math.cos(time*5),1.08)
-  round(c,-44,1,88,31,14,'#762d19','#fff5c6',2.5)
-  txt(c,'Streak '+run.count,0,16,16,'#ffed9e',900)
+  const width=compact(c)?106:88
+  round(c,-width/2,1,width,31,14,'#762d19','#fff5c6',2.5)
+  txt(c,'Streak '+run.count,0,16,16,'#ffed9e',900,'center',compact(c)?width-8:360)
   c.restore()
 }
 
@@ -97,8 +98,9 @@ export function streakPanel(c,run,outcome,age) {
   const {plate,best,count}=run
   if(!outcome) {
     const hint=plate.dish===3?'Filling 2× · ':plate.dish===9?'Yolks 2× · ':''
-    txt(c,plate.ordinal===1?'Tap when the line hits the middle!':'Tap to split the weight evenly',195,627,21,ink,800,'center',315)
-    txt(c,hint+'Gap ≤ '+plate.limit+'%   ·   Best '+best+(best===1?' plate':' plates'),195,659,15,green,700,'center',313)
+    const first=compact(c)?'Tap at the center line!':'Tap when the line hits the middle!'
+    txt(c,plate.ordinal===1?first:'Tap to split the weight evenly',195,627,21,ink,800,'center',315)
+    txt(c,hint+'Gap ≤ '+plate.limit+'%   ·   Best '+best+(compact(c)?'':best===1?' plate':' plates'),195,659,15,green,700,'center',313)
   } else if(outcome.win) {
     const praise=outcome.diff<=.1?'Perfect cut!':run.record?'New record!':'Nice!'
     txt(c,praise+' Streak '+count+(count===1?' plate':' plates'),195,627,22,green,900,'center',315)

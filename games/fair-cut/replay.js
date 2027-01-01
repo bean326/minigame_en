@@ -1,4 +1,4 @@
-import {round,txt,hit} from '../../shared/paint.js'
+import {round,txt,hit,compact} from '../../shared/paint.js'
 import {ink,path,dot} from './bakery.js'
 import {blade} from './effects.js'
 
@@ -14,7 +14,7 @@ export function replayButton(c,x,y,pressed) {
   round(c,-46,-16,92,32,14,'#743327')
   round(c,-46,-18,92,32,14,'#a14529','#ffeadd',1.6)
   path(c,'M-35 -8 L-35 4 L-25 -2Z','#fff4c9')
-  txt(c,'Replay',10,-2,15,'#fff8d8',800)
+  txt(c,'Replay',10,-2,15,'#fff8d8',800,'center',compact(c)?60:360)
   c.restore()
 }
 
@@ -22,11 +22,11 @@ export function startReplay(shot,scene,age) {
   return {shot,scene,age,time:0,paused:false,drag:false}
 }
 
-export function play(r,dt,sfx) {
+export function play(r,dt,sfx,cues) {
   if(r.paused)return
   const next=Math.min(duration,r.time+dt)
-  if(r.time<intro&&next>=intro)sfx('slice')
-  if(r.time<2.35&&next>=2.35)sfx(r.shot.win?'good':'bad')
+  if(r.time<intro&&next>=intro)sfx(cues?.slice(r.shot.model.kind)??'slice')
+  if(r.time<2.35&&next>=2.35)sfx(cues?.result(r.shot)??(r.shot.win?'good':'bad'))
   r.time=next
   if(next===duration)r.paused=true
 }
@@ -82,7 +82,8 @@ export function traceShot(c,r) {
 export function replayPanel(c,r) {
   const {scores,diff,order}=r.shot
   const target=order?'Off ':'Gap  '
-  txt(c,pct(scores[0])+' / '+pct(scores[1])+'   ·   '+target+pct(diff),195,624,17,ink,800)
+  const summary=pct(scores[0])+' / '+pct(scores[1])+'   ·   '+target+pct(diff)
+  txt(c,compact(c)?summary.replace(/ +/g,' '):summary,195,624,17,ink,800,'center',compact(c)?316:360)
   const progress=r.time/duration
   round(c,49,654,292,8,4,'#dfc4a0')
   if(progress)round(c,49,654,292*progress,8,4,green)

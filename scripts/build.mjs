@@ -13,21 +13,57 @@ export const items=[
   ['rebirth-life','Second Chance','Story','#ffd690','#332525']
 ]
 
+const defaultConfig='playgama-bridge-config.json'
+const portalConfig='portal-bridge-config.json'
+const portalOptions={sendAnalyticsEvents:false,loadingScreenType:'none'}
+const usesPortalConfig=id=>id==='fair-cut'||id==='burst-lab'
+
 export async function bridgeFiles(){
   const sdk=new URL(import.meta.resolve('@playgama/bridge/dist/playgama-bridge.js'))
+  const config=await readFile(path.join(root,defaultConfig))
+  const {name,version,license}=JSON.parse(await readFile(new URL('../package.json',sdk)))
+  const notice=`This game uses Playgama Bridge (${name} ${version}) by Playgama.
+The library and its use are covered by ${license}.
+See bridge-license.txt for the GNU Lesser General Public License, version 3,
+and GPL-3.0.txt for the accompanying GNU General Public License, version 3.
+
+Source code and build instructions for the distributed library:
+https://github.com/Playgama/bridge/tree/v${version}
+
+The unmodified library is loaded separately at runtime as playgama-bridge.js.
+You may replace it with an interface-compatible modified version.
+Modification of the library and reverse engineering to debug such
+modifications are permitted.
+`
   return {
     'playgama-bridge.js':await readFile(sdk),
-    'playgama-bridge-config.json':await readFile(path.join(root,'playgama-bridge-config.json')),
-    'bridge-license.txt':await readFile(new URL('../LICENSE',sdk))
+    [defaultConfig]:config,
+    [portalConfig]:Buffer.from(JSON.stringify({...JSON.parse(config),...portalOptions})),
+    'bridge-license.txt':await readFile(new URL('../LICENSE',sdk)),
+    'GPL-3.0.txt':await readFile(path.join(root,'licenses/GPL-3.0.txt')),
+    'THIRD-PARTY-NOTICES.txt':Buffer.from(notice)
   }
 }
 
+// 开发服务器可同时提供两套配置，独立发行包只携带自身使用的一套。
+export function gameBridgeFiles(id,common){
+  const files={...common}
+  delete files[usesPortalConfig(id)?defaultConfig:portalConfig]
+  return files
+}
+
 export async function gameScript([id]){
+  const withPets=id==='fair-cut'
   const {outputFiles}=await build({
     stdin:{
       contents:`import {mount} from './shared/runtime.js'
-        import {createGame} from './games/${id}/main.js'
-        export const start=(bridge,preview=false)=>mount(createGame,'${id}',bridge,preview)`,
+        import * as game from './games/${id}/main.js'
+        ${withPets?`
+          import {createFairCutAudio} from './games/fair-cut/audio.js'
+          import {portalEvents} from './shared/events/portal.js'
+        `:''}
+        export const start=(bridge,preview=false,reportEvent${withPets?'=portalEvents(bridge?.platform)':''})=>
+          mount(game,'${id}',bridge,preview,${withPets?'createFairCutAudio':'undefined'},reportEvent)`,
       resolveDir:root
     },
     loader:{'.webp':'dataurl','.png':'dataurl','.jpg':'dataurl','.mp3':'dataurl'},
@@ -37,6 +73,8 @@ export async function gameScript([id]){
 }
 
 export function gamePage([id,title,,accent,shade]){
+  // Bridge 只在配置文件加载失败时采用初始化参数中的后备配置。
+  const options=usesPortalConfig(id)?JSON.stringify({configFilePath:'./'+portalConfig,...portalOptions}):''
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <script src="playgama-bridge.js"></script>
@@ -46,7 +84,7 @@ export function gamePage([id,title,,accent,shade]){
 *{box-sizing:border-box}body{background:radial-gradient(ellipse at 50% 40%,${shade},#080a10);margin:0;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;color:${accent};font:600 16px Arial,sans-serif}
 main{display:grid;place-items:center;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 canvas{display:block;width:min(100%,50vh);width:min(100%,(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))/2);height:auto;aspect-ratio:1/2;box-shadow:0 0 100px #0005;touch-action:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
-</style></head><body><main></main>
+</style></head><body><main>${options?'Loading…':''}</main>
 <script>
 async function boot(){
   const preview=new URLSearchParams(location.search).has('cover')
@@ -54,7 +92,7 @@ async function boot(){
   if(!preview&&window.bridge){
     let timer
     try{
-      await Promise.race([window.bridge.initialize(),new Promise((_,reject)=>{
+      await Promise.race([window.bridge.initialize(${options}),new Promise((_,reject)=>{
         timer=setTimeout(()=>reject(new Error('Bridge timeout')),12000)
       })])
       sdk=window.bridge
@@ -107,7 +145,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   for(const item of items.filter(([id])=>!selection.length||selection.includes(id))){
     const [id,title]=item
     const html=gamePage(item),code=await gameScript(item)
-    const zip=zipSync({...common,'index.html':strToU8(html),[id+'.js']:strToU8(code)})
+    const zip=zipSync({...gameBridgeFiles(id,common),'index.html':strToU8(html),[id+'.js']:strToU8(code)})
     await writeFile(path.join(dir,id+'.html'),html)
     await writeFile(path.join(dir,id+'.js'),code)
     await writeFile(path.join(dir,id+'.zip'),zip)

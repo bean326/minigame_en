@@ -1,4 +1,4 @@
-import {hit,round,txt} from '../../shared/paint.js'
+import {compact,hit,round,txt} from '../../shared/paint.js'
 import {tau} from './candy.js'
 import {glaze,gradient,oval,star,stroke} from './shapes.js'
 import {mixture,ingredients,polar} from './mixture.js'
@@ -19,7 +19,7 @@ function stamp(c,revealed) {
   }
   glaze(c,0,0,27.5,0,tau,1.2,color)
   glaze(c,0,0,25.3,0,tau,0.8,color)
-  txt(c,revealed?'Recipe':'Riddle',0,0,15,color,900)
+  txt(c,revealed?'Recipe':'Riddle',0,0,15,color,900,'center',51)
   for(const k of [-1,1]){
     star(c,0,16*k,4,color)
     stroke(c,[-12,16*k,-6,16*k],1.2,color)
@@ -78,7 +78,8 @@ function recipe(c,m,f,answer,accent) {
   const ids=m.active,total=m.portions.reduce((a,b)=>a+b,0)
   const dense=ids.length>3
   const cap=answer?'My recipe':'Clues'
-  txt(c,cap+'  ·  '+ids.length+' types · '+total+' scoops',195,514,17,ink,800)
+  const summary=ids.length+' types · '+total+' scoops'
+  txt(c,compact(c)?summary:cap+'  ·  '+summary,195,514,17,ink,800,'center',compact(c)?207:360)
   for(const k of [-1,1]){
     star(c,195+k*111,514,6,'#d99a44')
     stroke(c,[195+k*121,514,195+k*141,514],1.2,'#cead7b')
@@ -93,14 +94,14 @@ function recipe(c,m,f,answer,accent) {
       round(c,x-49,y-20,98,41,15,answer?p.light:'#f3eafb')
       if(answer)sample(c,id,x-31,y,14)
       else mystery(c,x-31,y,14,accent)
-      txt(c,answer?p.name+'×'+amt:'× '+amt,x+13,y+1,answer&&id===5?12:14,answer?p.ink:ink,800)
+      txt(c,answer?p.name+'×'+amt:'× '+amt,x+13,y+1,answer&&id===5?12:14,answer?p.ink:ink,800,'center',64)
     }else{
       const x=195+(i-(ids.length-1)/2)*(ids.length===2?137:105)
       if(i!==0)txt(c,'+',x-(ids.length===2?68.5:52.5),566,18,'#b99264',800)
       oval(c,x,562,30,30,answer?p.light:'#efe5ff')
       if(answer)sample(c,id,x,561,24)
       else mystery(c,x,561,24,accent)
-      txt(c,answer?p.name+' × '+amt:amt+(amt===1?' scoop':' scoops'),x,610,16,answer?p.ink:ink,800)
+      txt(c,answer?p.name+' × '+amt:amt+(amt===1?' scoop':' scoops'),x,610,16,answer?p.ink:ink,800,'center',ids.length===2?130:99)
     }
   })
   round(c,70,635,250,42,21,accent)
@@ -130,8 +131,9 @@ function artwork(c,m,q,f,answer,age) {
   signature(c)
   stamp(c,answer)
   const title=answer?f.name:'What\'s in the mix?'
-  txt(c,title,43,151,answer?38:31,'#2309346b',900,'left',300)
-  txt(c,title,42,148,answer?38:31,paper,900,'left',300)
+  const titleWidth=compact(c)?236:300
+  txt(c,title,43,151,answer?38:31,'#2309346b',900,'left',titleWidth)
+  txt(c,title,42,148,answer?38:31,paper,900,'left',titleWidth)
   c.fillStyle=paper;c.fillRect(15,453,360,248)
   for(let x=15;x<=375;x+=24)oval(c,x,453,12,12,paper)
   stroke(c,[26,457,26,690,364,690,364,457],1.2,'#e3bf94')
@@ -179,7 +181,9 @@ export function postcard(record,sfx) {
     c.fillStyle=gradient(c.createLinearGradient(0,0,330,780),'#eadfff','#faebff','#dee7ff')
     c.fillRect(0,0,390,780)
     button(c,15,10,77,40,'‹ Back','#fff',ink)
-    txt(c,playing?'Record your screen · Tap to freeze':'Take a screenshot · Tap to play',211,31,15,'#644883',700,'center',233)
+    const action=playing?'Tap to freeze':'Tap to play'
+    const hint=playing?'Record your screen':'Take a screenshot'
+    txt(c,compact(c)?action:hint+' · '+action,211,31,15,'#644883',700,'center',233)
     artwork(c,m,record,f,answer,age)
     button(c,16,714,146,48,answer?'Riddle':!playing&&age===peak?'Play':'Best shot','#fff',ink)
     button(c,175,714,199,48,answer?'Mix this recipe ›':'Reveal recipe ›','#7143d5','#fff',18)

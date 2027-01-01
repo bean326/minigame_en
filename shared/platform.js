@@ -2,7 +2,7 @@
 export let saves={getItem:()=>null,setItem(){}}
 export function useStorage(store){saves=store}
 
-async function bounded(operation,ms=10000){
+export async function bounded(operation,ms=10000){
   let timer
   try{
     return await Promise.race([
@@ -19,7 +19,15 @@ export async function openSave(storage,id){
   if(storage){
     // 读取失败时只保留本局数据，避免用空档覆盖平台上已有的进度。
     try{
-      const raw=await bounded(()=>storage.get(key,false))
+      const raw=await bounded(async()=>{
+        try{return await storage.get(key,false)}
+        catch(error){
+          // 身份查询可能比 Bridge 初始化晚。游客身份确定后重读会转到本地档。
+          // 只重试一次，仍由同一个超时限制，绝不把读取失败当成新玩家。
+          if(error?.code!=='STORAGE_NOT_AVAILABLE')throw error
+          return storage.get(key,false)
+        }
+      })
       const saved=typeof raw==='string'?JSON.parse(raw):raw
       if(saved!=null){
         if(typeof saved!=='object'||Array.isArray(saved))throw new Error('Invalid save')
@@ -71,7 +79,14 @@ export function connect(bridge,update){
   function send(message){
     platform.sendMessage(message).catch(error=>console.warn(message,error))
   }
+  function roundBreak(){
+    if(finished||ad||paused||!ads.isInterstitialSupported)return
+    finished=true
+    try{ads.showInterstitial('round_end')}
+    catch(error){ad=false;refresh();console.warn('Ad unavailable',error)}
+  }
   return {
+    roundBreak,
     ready(){
       bridge.setGameLoadingProgress(100)
       send(bridge.PLATFORM_MESSAGE.GAME_READY)
@@ -84,12 +99,7 @@ export function connect(bridge,update){
       }
       // 结算后翻看回放或打开菜单不会再次触发插屏。
       if(active)finished=false
-      if(!complete||finished||!canShow)return
-      finished=true
-      if(ads.isInterstitialSupported){
-        try{ads.showInterstitial('round_end')}
-        catch(error){ad=false;refresh();console.warn('Ad unavailable',error)}
-      }
+      if(complete&&canShow)roundBreak()
     }
   }
 }

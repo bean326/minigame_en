@@ -198,7 +198,9 @@ export function createGame({ctx:c,sfx}) {
 
   function pointer(type,x,y) {
     if(match){
+      const wasFinished=match.finished
       if(match.pointer(type,x,y)){match=null;sfx('swish')}
+      else if(type==='down'&&wasFinished&&!match.finished)return 'next-round'
       return
     }
     if(type==='down' && !open && !studio.album && hit(x,y,15,548,360,62)){
@@ -209,7 +211,12 @@ export function createGame({ctx:c,sfx}) {
       }
       return
     }
-    if(mode){mode=studio.pointer(mode,type,x,y);return}
+    if(mode){
+      const wasFinished=!studio.album&&studio.finished(mode)
+      mode=studio.pointer(mode,type,x,y)
+      if(type==='down'&&wasFinished&&!studio.album&&!studio.finished(mode))return 'next-round'
+      return
+    }
     if(type==='cancel'||type==='up'){
       if(type==='up' && lastPoint && m.mix.drawing)drawThrough(x,y)
       m.mix.drawing=false

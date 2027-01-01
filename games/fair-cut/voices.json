@@ -1,0 +1,82 @@
+{
+  "pets-good": [
+    {"pet":"dog","take":"hup","start":0.015,"end":0.265,"gain":0.88}
+  ],
+  "pets-great": [
+    {"pet":"cat","take":"chirp","start":0.018,"end":0.455,"gain":0.99},
+    {"pet":"dog","take":"ruff","start":0.455,"end":0.690,"gain":1.00}
+  ],
+  "pets-master": [
+    {"pet":"dog","take":"woof","start":0.010,"end":0.240,"gain":1.06},
+    {"pet":"dog","take":"arf","start":0.245,"end":0.442,"gain":1.10},
+    {"pet":"cat","take":"happy","start":0.445,"end":1.035,"gain":1.06}
+  ],
+  "purr": [
+    {"pet":"cat","take":"chirp","start":0.020,"end":0.396,"gain":0.88},
+    {"pet":"cat","take":"happy","start":0.380,"end":0.944,"gain":1.10},
+    {"pet":"dog","take":"woof","start":0.854,"end":1.084,"gain":1.11},
+    {"pet":"dog","take":"arf","start":1.113,"end":1.305,"gain":1.13}
+  ],
+  "pets-streak": [
+    {"pet":"dog","take":"arf","start":0.010,"end":0.225,"gain":0.92},
+    {"pet":"dog","take":"woof","start":0.240,"end":0.469,"gain":1.00}
+  ],
+  "cat-ask": [
+    {"pet":"cat","take":"chirp","start":0.012,"end":0.500,"gain":0.82}
+  ],
+  "dog-ask": [
+    {"pet":"dog","take":"ruff","start":0.016,"end":0.315,"gain":0.78}
+  ],
+  "cat-sulk": [
+    {"pet":"cat","take":"mew","start":0.010,"end":0.924,"gain":0.92}
+  ],
+  "dog-sulk": [
+    {"pet":"dog","take":"whimper","start":0.015,"end":0.910,"gain":0.78}
+  ],
+  "pets-cat-close": [
+    {"pet":"cat","take":"chirp","start":0.01,"end":0.449,"gain":0.92},
+    {"pet":"dog","take":"ruff","start":0.477,"end":0.786,"gain":0.9}
+  ],
+  "pets-dog-close": [
+    {"pet":"dog","take":"arf","start":0.012,"end":0.218,"gain":0.99},
+    {"pet":"cat","take":"question","start":0.306,"end":0.825,"gain":0.89}
+  ],
+  "pets-cat-small": [
+    {"pet":"cat","take":"happy","start":0.02,"end":0.592,"gain":0.99},
+    {"pet":"dog","take":"q-whine","start":0.638,"end":1.101,"gain":0.94}
+  ],
+  "pets-dog-small": [
+    {"pet":"dog","take":"ruff","start":0.01,"end":0.269,"gain":1.01},
+    {"pet":"cat","take":"mew","start":0.326,"end":1.052,"gain":0.87}
+  ],
+  "pets-cat-medium": [
+    {"pet":"cat","take":"chirp","start":0.012,"end":0.427,"gain":1.03},
+    {"pet":"cat","take":"happy","start":0.443,"end":0.998,"gain":1.02},
+    {"pet":"dog","take":"whimper","start":1.015,"end":1.674,"gain":0.98}
+  ],
+  "pets-dog-medium": [
+    {"pet":"dog","take":"woof","start":0.012,"end":0.256,"gain":1.02},
+    {"pet":"dog","take":"arf","start":0.294,"end":0.502,"gain":1.04},
+    {"pet":"cat","take":"question","start":0.536,"end":1.278,"gain":0.97}
+  ],
+  "pets-cat-big": [
+    {"pet":"cat","take":"happy","start":0.015,"end":0.603,"gain":1.04},
+    {"pet":"dog","take":"howl","start":0.638,"end":1.454,"gain":1.04}
+  ],
+  "pets-dog-big": [
+    {"pet":"dog","take":"woof","start":0.018,"end":0.248,"gain":1.04},
+    {"pet":"dog","take":"arf","start":0.26,"end":0.457,"gain":1.08},
+    {"pet":"cat","take":"pout","start":0.489,"end":1.499,"gain":0.94}
+  ],
+  "pets-cat-huge": [
+    {"pet":"cat","take":"chirp","start":0.016,"end":0.385,"gain":0.95},
+    {"pet":"cat","take":"happy","start":0.387,"end":0.929,"gain":1.1},
+    {"pet":"dog","take":"wail","start":0.939,"end":2.058,"gain":1.05}
+  ],
+  "pets-dog-huge": [
+    {"pet":"dog","take":"arf","start":0.013,"end":0.222,"gain":0.95},
+    {"pet":"dog","take":"woof","start":0.248,"end":0.468,"gain":1.09},
+    {"pet":"dog","take":"arf","start":0.492,"end":0.677,"gain":1.1},
+    {"pet":"cat","take":"mew","start":0.703,"end":1.694,"gain":1.01}
+  ]
+}

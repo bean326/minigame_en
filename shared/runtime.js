@@ -1,16 +1,17 @@
 import {createSound} from './audio.js'
 import {connect,openSave,useStorage,saves} from './platform.js'
-import {hit} from './paint.js'
+import {hit,setTextScale} from './paint.js'
 
-export async function mount(createGame,id,bridge,preview){
-  useStorage(await openSave(bridge?.storage,id))
+export async function mount({createGame,openProgress},id,bridge,preview,makeSound=createSound,reportEvent){
+  useStorage(await (openProgress&&!preview?openProgress(bridge,id):openSave(bridge?.storage,id)))
   bridge?.setGameLoadingProgress(80)
-  const audio=createSound(id)
+  const audio=makeSound(id)
   const canvas=document.querySelector('canvas')
   const ctx=canvas.getContext('2d',{alpha:false})
-  const game=createGame({ctx,sfx:audio.sound,audio,preview})
+  const portalGame=id==='fair-cut'||id==='burst-lab'
+  const game=createGame({ctx,sfx:audio.sound,audio,preview,reportEvent:preview?undefined:reportEvent})
   await game.ready
-  if(!preview)audio.background(game.background)
+  if(!preview)audio.background?.(game.background)
   let running=false,hidden=false,blocked=false
   const host=bridge&&connect(bridge,(pause,muted)=>{
     audio.allow(!muted)
@@ -18,14 +19,30 @@ export async function mount(createGame,id,bridge,preview){
     resume()
   })
   let active=null,elapsed=0,last=null,loop=0
-  function drawSound(){
+  function drawSound(music=false){
     ctx.save()
-    ctx.translate(361,33)
+    ctx.translate(music?316:361,33)
     ctx.beginPath();ctx.arc(0,0,16,0,Math.PI*2)
     ctx.fillStyle='rgba(15,20,27,.54)';ctx.fill()
     ctx.lineWidth=1.6
     ctx.strokeStyle=ctx.fillStyle='#fff'
     ctx.lineJoin='round';ctx.lineCap='round'
+    if(music){
+      ctx.beginPath()
+      ctx.moveTo(-4,4);ctx.lineTo(-4,-6);ctx.lineTo(7,-8);ctx.lineTo(7,2)
+      ctx.moveTo(-4,-4);ctx.lineTo(7,-6)
+      ctx.stroke()
+      for(const [x,y] of [[-7,5],[4,3]]){
+        ctx.beginPath();ctx.arc(x,y,3.35,0,Math.PI*2);ctx.fill()
+      }
+      if(audio.musicMuted||audio.muted){
+        ctx.beginPath();ctx.moveTo(-9,-9);ctx.lineTo(9,9)
+        ctx.lineWidth=4;ctx.strokeStyle='#4a3b35';ctx.stroke()
+        ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke()
+      }
+      ctx.restore()
+      return
+    }
     ctx.beginPath()
     ctx.moveTo(-8,-3);ctx.lineTo(-5,-3);ctx.lineTo(-1,-6);ctx.lineTo(-1,6);ctx.lineTo(-5,3);ctx.lineTo(-8,3)
     ctx.closePath();ctx.fill()
@@ -46,15 +63,21 @@ export async function mount(createGame,id,bridge,preview){
     ctx.save()
     game.draw(elapsed,Math.min(.08,dt),dt)
     ctx.restore()
-    if(!preview)drawSound()
+    if(!preview){
+      if(audio.toggleMusic)drawSound(true)
+      drawSound()
+    }
     ctx.restore()
     if(running)report()
   }
   function report(){
     const complete=!!game.finished
-    host?.state(running&&!complete&&game.playing!==false,complete,running&&active===null&&!audio.speaking)
+    host?.state(running&&!complete&&game.playing!==false,complete,!portalGame&&running&&active===null&&!audio.speaking)
   }
   function resize(){
+    if(!preview&&portalGame){
+      setTextScale(ctx,canvas.getBoundingClientRect().width)
+    }
     const scale=preview?1:Math.min(3,Math.max(1,canvas.clientWidth/390*(window.devicePixelRatio||1)))
     canvas.width=Math.round(390*scale)
     canvas.height=canvas.width*2
@@ -75,6 +98,7 @@ export async function mount(createGame,id,bridge,preview){
   }
   function stop(){
     running=false
+    if(!blocked&&(hidden||document.hidden))game.onHide?.()
     cancelAnimationFrame(loop)
     audio.pause()
     last=null
@@ -100,6 +124,7 @@ export async function mount(createGame,id,bridge,preview){
     if(type==='down'){
       if(active!==null)return
       if(hit(x,y,339,10,45,46)){audio.toggle();draw(0);return}
+      if(audio.toggleMusic&&hit(x,y,294,10,45,46)){audio.toggleMusic();draw(0);return}
       audio.unlock()
       active=e.pointerId
       canvas.setPointerCapture(active)
@@ -109,7 +134,9 @@ export async function mount(createGame,id,bridge,preview){
     if(type==='down'||type==='up')tick()
     if(!running)return
     if(type==='cancel'||type==='up')active=null
-    game.pointer(type,x,y)
+    const action=game.pointer(type,x,y)
+    // 仅在玩家确认下一局的手势中请求插屏，不在结算动画或恢复页面时弹出。
+    if(portalGame&&action==='next-round'&&!audio.speaking)host?.roundBreak()
     if(type!=='move')draw(0)
   }
   for(const key of ['down','move','up','cancel'])canvas.addEventListener('pointer'+key,input)

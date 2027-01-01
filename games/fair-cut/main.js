@@ -1,9 +1,15 @@
-import {round, txt, hit} from '../../shared/paint.js'
+import {round, txt, hit, compact} from '../../shared/paint.js'
 import {ink, red, dot, trace, shine, path} from './bakery.js'
-import {room, gradient, pet, badge, paw} from './kitchen.js'
+import {room, gradient, pet, badge, paw, cheerSpace} from './kitchen.js'
+import {duetFrame,drawDuet} from './reactions.js'
+import {cues} from './sounds.js'
 import {buffer, paintTop, piece, guide, blade, confetti, crumble, gloss, steam} from './effects.js'
 import {count, totalStages, stage, mass, divide, inspectCut, portions, rating} from './geometry.js'
 import {openBook, stamps} from './scores.js'
+import {createHome} from './home.js'
+import {createGuide} from './guide.js'
+import {createTracker} from './tracker.js'
+export {openProgress} from './progress.js'
 import {numberPad} from '../../shared/invite.js'
 import {exitBox,beginDuel,nextDuel,submitCut,duelTitle,duelPets,sealed,revealLines,duelPanel,invitedDuel,padTheme} from './duel.js'
 import {streakBox,streakButton,streakBadge,streakPanel,nextPlate,pose,movingBlade,intermission} from './streak.js'
@@ -78,17 +84,84 @@ function scorePaws(c,x,y,score) {
   for(let i=0;i<3;i++)paw(c,x+(i-1)*15,y,6,i<score?'#f28c24':'#d5bf9b')
 }
 
-export function createGame({ctx:c,sfx}) {
+export function createGame({ctx:c,sfx,reportEvent,stats=reportEvent&&createTracker(reportEvent)}) {
+  let direct=cues.createDirector()
+  let previousMiss
+  function planReaction(){
+    outcome.show=direct(outcome,run,batch,previousMiss)
+  }
   let level=0, daily=null, model, top, parts, cut, outcome, desk, resolution
   let age, idle, drag, message, scene, pressed, menuOrigin, page=0
+  let gameTime=0,lobbyDesk,exitToHome=false,practice=false
   let match=null
   let run=null, center=rest, series=0, batch=null, filling=[],nightDesk=null
-  let shot=null,replay=null
+  let shot=null,replay=null,cardStart=0
+  let replayTarget=replayBox
   const pad=numberPad(c,sfx,padTheme,7)
   const book=openBook()
   const current=book.current
+  const home=createHome({ctx:c,english:true,sfx,getBook:()=>book,onAction:homeAction})
+  const tips=createGuide({ctx:c,english:true,sfx,getBook:()=>book,onPractice:startPractice,stats})
 
-  function reset(index=level, day=daily,recipe=null) {
+  // The lobby and level picker also reset the dish. Count only actual starts.
+  function playLevel(index,day=null,miss){
+    reset(index,day,null,miss)
+    stats?.begin(day?'daily':'normal',index+1,model.name)
+  }
+
+  function startPractice(){
+    practice=true
+    home.open(null)
+    reset(0,null)
+    stats?.begin('practice')
+    tips.replayIntro()
+  }
+
+  function backToGuide(){
+    returnHome()
+    tips.openManual()
+  }
+
+  function enterLevel(index){
+    exitToHome=false
+    book.select(index)
+    playLevel(index)
+  }
+
+  function returnHome(){
+    stats?.leave()
+    practice=false
+    run=batch=match=replay=nightDesk=null
+    exitToHome=false
+    menuOrigin=null
+    pad.reset()
+    direct=cues.createDirector()
+    reset(0,null)
+    home.open('home')
+  }
+
+  function homeAction(action){
+    // The same mode can be entered from the lobby or from a normal dish.
+    exitToHome=true
+    switch(action){
+      case 'home': returnHome(); break
+      case 'start': stats?.start(book.started); enterLevel(book.resume); break
+      case 'levels':
+        reset(book.resume,null)
+        showMenu()
+        menuOrigin='home'
+        break
+      case 'daily': playLevel(book.resume,new Date()); break
+      case 'duel': startRound(); break
+      case 'streak': startStreak(); break
+      case 'orders': startOrders(); break
+      case 'night': startNight(); break
+    }
+  }
+
+  function reset(index=level, day=daily,recipe=null,miss) {
+    tips.clear()
+    previousMiss=miss
     level=index
     center=rest
     daily=day
@@ -108,6 +181,7 @@ export function createGame({ctx:c,sfx}) {
   reset()
 
   function startOrders() {
+    stats?.begin('orders')
     const origin=batch?.origin??{level,angle:model.angle}
     const roundIndex=batch?(batch.roundIndex+1)%menus.length:0
     batch={origin,roundIndex,menu:menus[roundIndex],hits:0,cuts:0,sum:0}
@@ -115,6 +189,7 @@ export function createGame({ctx:c,sfx}) {
   }
 
   function startNight(table=1) {
+    stats?.begin('night')
     const origin=batch?.origin??{level,angle:model.angle}
     const theme=(table-1)%3
     if(batch?.theme!==theme)nightDesk=null
@@ -123,29 +198,33 @@ export function createGame({ctx:c,sfx}) {
   }
 
   function marketSign() {
-    return scene==='play'&&!run&&!match&&!daily&&!cut&&!model.triple&&(!batch||batch.table)
+    return !practice&&scene==='play'&&!run&&!match&&!daily&&!cut&&!model.triple&&(!batch||batch.table)
   }
 
   const orderRecord=()=>batch.table?book.night[batch.table-1]:book.orders
 
   function takeOrder() {
+    stats?.plate()
     batch.order=batch.menu[batch.hits]
-    reset(batch.order.dish??batch.origin.level,null,batch.order.model)
+    reset(batch.order.dish??batch.origin.level,null,batch.order.model,
+      shot?.order===batch.order?outcome?.show?.miss:undefined)
     model.name=batch.order.name
   }
 
   function leaveOrders() {
+    if(exitToHome)return returnHome()
     const origin=batch.origin
     batch=null
     nightDesk=null
-    reset(origin.level,null)
+    playLevel(origin.level)
     model.angle=origin.angle
   }
 
   function showCard() {
+    if(age<.33)sfx(cues.result(outcome,null,batch))
+    cardStart=Math.max(.33,age)
     scene='card'
     age=0
-    sfx('perfect')
   }
 
   function openReplay() {
@@ -160,12 +239,15 @@ export function createGame({ctx:c,sfx}) {
   }
 
   function startStreak() {
+    if(run)stats?.retry()
+    stats?.begin('streak')
     const origin=run?.origin??{level,angle:model.angle}
     run={origin,count:0,best:book.streak,series:series++}
     serve()
   }
 
   function serve(elapsed=0) {
+    stats?.plate()
     run.plate=nextPlate(run.count,run.series)
     reset(run.plate.dish,null)
     age=elapsed
@@ -182,9 +264,10 @@ export function createGame({ctx:c,sfx}) {
   }
 
   function leaveStreak() {
+    if(exitToHome)return returnHome()
     const origin=run.origin
     run=null
-    reset(origin.level,null)
+    playLevel(origin.level)
     model.angle=origin.angle
   }
 
@@ -194,6 +277,7 @@ export function createGame({ctx:c,sfx}) {
   }
 
   function startRound() {
+    stats?.begin('duel')
     if(match)nextDuel(match)
     else match=beginDuel(level,model.angle)
     prepareDish()
@@ -202,6 +286,7 @@ export function createGame({ctx:c,sfx}) {
   function enterNumber(value) {
     const challenge=invitedDuel(match,value)
     if(!challenge)return false
+    if(match.winner!=null)stats?.begin('duel')
     match=challenge
     prepareDish()
     return true
@@ -217,9 +302,10 @@ export function createGame({ctx:c,sfx}) {
   }
 
   function leaveDuel() {
+    if(exitToHome)return returnHome()
     const {level:previous,angle}=match
     match=null
-    reset(previous,null)
+    playLevel(previous)
     model.angle=angle
   }
 
@@ -231,6 +317,7 @@ export function createGame({ctx:c,sfx}) {
   }
 
   function targets() {
+    if(practice)return [['Back to guide',backToGuide,actions[0]],['Try again',startPractice,actions[1]]]
     if(replay)return [['Results',closeReplay,actions[0]],[pauseLabel(replay),()=>toggle(replay),actions[1]]]
     if(scene==='tables')return tableBoxes().map((box,i)=>[i+1,()=>startNight(i+1),box])
       .concat([['Continue',()=>{scene='play'},[65,602,260,52]]])
@@ -260,32 +347,36 @@ export function createGame({ctx:c,sfx}) {
         scene==='handoff'?['Ready',resume,actions[1]]:retry
       ]
     }
-    const next=()=>reset(level+1,null)
-    const retry=()=>reset(level,daily?new Date():null)
-    const day=()=>reset(level,new Date())
-    const back=()=>reset(level,null)
+    const next=()=>{stats?.next();enterLevel(level+1)}
+    const retry=()=>{
+      stats?.retry()
+      playLevel(level,daily?new Date():null,outcome?.show?.miss)
+    }
+    const day=()=>playLevel(level,new Date())
+    const back=()=>exitToHome?returnHome():playLevel(level)
     const list=['Levels',showMenu]
     if(scene==='menu') {
       const [start,end]=chapter(page?count:0)
+      const closeMenu=()=>{if(menuOrigin==='home')returnHome();else scene=menuOrigin}
       const footer=!daily&&!cut&&menuOrigin==='play'?
-        [['Back',()=>{scene=menuOrigin},[33,653,85,54]],['Duel',startRound,[122,653,109,54]],['Daily',day,[236,653,121,54]]]:
-        [['Back',()=>{scene=menuOrigin},menuActions[0]],['Daily',day,menuActions[1]]]
-      return labels.slice(start,end).map((str,i)=>[str,()=>reset(start+i,null),[33,174+i*57,324,49]])
+        [['Back',closeMenu,[33,653,85,54]],['Duel',startRound,[122,653,109,54]],['Daily',day,[236,653,121,54]]]:
+        [['Back',closeMenu,menuActions[0]],['Daily',day,menuActions[1]]]
+      return labels.slice(start,end).map((str,i)=>[str,()=>enterLevel(start+i),[33,174+i*57,324,49]])
         .concat(tabs.map((box,i)=>[bookName[i],()=>{page=i},box]),footer)
     }
     const [first,end]=chapter(level)
     if(scene==='finish') return [
       ['Levels',showMenu,actions[0]],
-      ['Restart',()=>{book.replay(first,end);reset(first,null)},actions[1]]
+      ['Restart',()=>{book.replay(first,end);playLevel(first)},actions[1]]
     ]
-    const main = daily ? ['Resume',back] : list
+    const main = daily ? [exitToHome?'Go home':'Resume',back] : list
     let choices=[list,['Daily',day]]
     if (outcome) {
       if (!outcome.win || daily) choices=[main,['Retry',retry]]
-      else if (current.slice(first,end).every(n=>n!==null)) choices=[['Retry',retry],['Results',()=>{scene='finish'}]]
+      else if (current.slice(first,end).every(n=>n!==null)) choices=[['Retry',retry],['Results',()=>{stats?.next();scene='finish'}]]
       else if (level===end-1) {
         const index=current.slice(first,end).findIndex(n=>n===null)
-        choices=[['Retry',retry],['Level '+(index+1)+' ',()=>reset(first+index,null)]]
+        choices=[['Retry',retry],['Level '+(index+1)+' ',()=>{stats?.next();enterLevel(first+index)}]]
       } else choices=[['Retry',retry],['Next',next]]
     } else if(daily) choices=[list,main]
     else if(parts.length===2) choices=[list,['Retry',retry]]
@@ -334,16 +425,18 @@ export function createGame({ctx:c,sfx}) {
       sfx(line?.blocked?'whine':'tick')
       return
     }
+    stats?.cut(tips.active,model.triple)
     const screen=p=>plus(center,turn(plus(p,active.offset),model.angle))
     const edges=line.seams.map(edge=>edge.map(screen))
     // 同一直线正反划都按画面中从左到右、从上到下的顺序显示分量。
     const [nx,ny]=turn(halves[0].normal,model.angle)
     if(nx>0.001 || (Math.abs(nx)<=0.001 && ny>0))halves.reverse()
     age=0
-    sfx('slice')
+    sfx(cues.slice(model.kind))
     // 对切时原始盘面保持完整。两人都出刀后才能看到刀线和成绩。
     if(match) {
       scene=submitCut(match,edges,portions(halves))
+      if(scene==='reveal')stats?.finish(true)
       message=''
       return
     }
@@ -369,9 +462,11 @@ export function createGame({ctx:c,sfx}) {
     const capture=()=>({model,parts,cut,filling,center,original:active,order:batch?.order,...outcome})
     if(batch) {
       outcome=judgeOrder(batch.order,scores)
+      stats?.finish(outcome.win)
       shot=capture()
       noteOrder(batch,outcome,model,parts,shot)
       if(batch.hits===batch.menu.length)batch.record=book.markOrders(batch)
+      planReaction()
       return
     }
     const diff=Number((Math.max(...scores)-Math.min(...scores)).toFixed(2))
@@ -383,10 +478,14 @@ export function createGame({ctx:c,sfx}) {
         run.best=book.streak
       }
       outcome={scores,diff,win}
+      stats?.finish(win)
+      planReaction()
       return
     }
     const win=diff<=(model.trim??5)
-    const improved=book.mark(level,daily,diff,win)
+    stats?.finish(practice||win,diff)
+    const firstPass=!practice&&win&&!daily&&book.current[level]===null
+    const improved=!practice&&book.mark(level,daily,diff,win)
     let hint=''
     if(!win && tapped && !model.berries) {
       if(model.triple && Math.abs(scores[2]-100/3)>2*(model.trim??5)/3) {
@@ -397,9 +496,22 @@ export function createGame({ctx:c,sfx}) {
     }
     outcome={scores,diff,win,improved,hint}
     if(!model.triple)shot=capture()
+    if(firstPass&&book.current.slice(...chapter(level)).every(n=>n!==null))outcome.chapterClear=true
+    planReaction()
+  }
+
+  function finished(){
+    if(practice)return false
+    return scene==='card'||scene==='reveal'||(scene==='play'&&!!outcome&&!batch&&!(run&&outcome.win)&&age>=1)
   }
 
   function pointer(type,x,y) {
+    if(tips.pointer(type,x,y,home.screen))return
+    if(home.pointer(type,x,y)){
+      drag=pressed=null
+      if(practice&&home.screen==='pause')returnHome()
+      return
+    }
     if(replay&&scrub(replay,type,x,y))return
     if(type==='cancel') { drag=null;pressed=null;return }
     if(scene==='number') {
@@ -411,7 +523,7 @@ export function createGame({ctx:c,sfx}) {
       return
     }
     if(type==='down') {
-      const replayArea=scene==='card'?cardBox:scene==='play'&&shot?replayBox:null
+      const replayArea=scene==='card'?cardBox:!practice&&scene==='play'&&shot?replayTarget:null
       if(replayArea&&hit(x,y,...replayArea)) {
         pressed=['Replay',openReplay,replayArea]
         return
@@ -433,7 +545,7 @@ export function createGame({ctx:c,sfx}) {
         drag={a:[x,y],b:[x,y],valid:false,tap:true,onFood:!!tapPath([x,y])}
         message=''
         idle=0
-        sfx('tap')
+        sfx('tap',.42)
       }
       return
     }
@@ -441,8 +553,10 @@ export function createGame({ctx:c,sfx}) {
       const [,action,box]=pressed
       pressed=null
       if(hit(x,y,...box)) {
+        const leavingResult=!replay&&finished()
         sfx('tap')
         action()
+        if(leavingResult&&!home.screen&&scene==='play'&&!outcome&&!replay)return 'next-round'
       }
       return
     }
@@ -461,7 +575,20 @@ export function createGame({ctx:c,sfx}) {
     }
   }
 
-  function heading(t) {
+  function heading(t,duo=null) {
+    const verdict=replay?replay.shot:outcome
+    const after=replay?cutTime(replay):scene==='card'?age+cardStart:age
+    const active=verdict && after>0.33
+    const reactions=active&&!match
+    const firstPet=duo?.cat??(reactions&&cues.expression(verdict,'cat',after,run,batch,!!replay))
+    const zoom=duo?.frame.progress??0
+    const headroom=cheerSpace(firstPet)*(1-zoom)+zoom*31
+    c.save()
+    if(headroom){
+      c.translate(195,71-headroom)
+      c.scale(1-.21*zoom,1-.21*zoom)
+      c.translate(-195,-71)
+    }
     const title=replay?'Replay':scene==='card'?(batch.cuts===5?'Five for five!':'Gold Chef'):
       batch?.table?'Night Market':batch?'Orders':run?'Rush':match?duelTitle(match):'Fair Cut'
     txt(c,title,195,75,32,'#793018',900)
@@ -477,38 +604,42 @@ export function createGame({ctx:c,sfx}) {
       shine(c,195+side*164,59,6,'#fff')
     }
     const [first,end]=chapter(level)
-    const name=replay?replay.shot.model.name+'   ·   0.25×':scene==='card'?(batch.table?'Night Market   ·   Table '+batch.table :'Paws Café   ·   Chef\'s Report'):
+    const name=practice?'Practice · No scores saved':replay?replay.shot.model.name+'   ·   0.25×':scene==='card'?(batch.table?'Night Market   ·   Table '+batch.table :'Paws Café   ·   Chef\'s Report'):
       batch?'# '+(batch.menu.indexOf(batch.order)+1)+' / 5 orders    '+model.name:
       run?'Plate '+run.plate.ordinal+'    '+model.name:match?'Round '+match.round+'    '+model.name:daily? (daily.getMonth()+1)+' / '+ daily.getDate()+'    '+model.name :
       (first?'Special ':'# ')+(level-first+1)+' / '+(end-first)+'     '+model.name
+    const extra=compact(c)?31:0
+    c.globalAlpha*=1-zoom
     for(const side of [-1,1]) {
       c.save()
-      c.translate(195,108)
+      c.translate(195+side*extra,108)
       c.scale(side,1)
       path(c,'M99 1 L130 1 L123 10 L130 20 L98 20Z','#e55138','#973819',1.25)
       c.restore()
     }
-    round(c,84,99,222,32,13,gradient(c,0,99,0,131,'#fff7e3','#ffe79a'),'#8e583c',1.6)
-    txt(c,name,195,115,15,ink,700,'center',205)
+    round(c,84-extra,99,222+extra*2,32,13,gradient(c,0,99,0,131,'#fff7e3','#ffe79a'),'#8e583c',1.6)
+    txt(c,extra?name.replace(/ +/g,' '):name,195,115,15,ink,700,'center',205+extra*2)
+    c.restore()
     if(match) {
       duelPets(c,match,t,drag?.b[0])
       return
     }
     const places=positions[model.triple?1:0]
-    const verdict=replay?replay.shot:outcome
-    const after=replay?cutTime(replay):age
-    const active=verdict && after>0.33
     const want=replay?replay.shot.order:batch?.order
+    if(duo)drawDuet(c,duo.frame,duo.cat,duo.dog)
     for(let i=0;i<places.length;i++) {
       const x=places[i]
       const goal=want?(i?100-want.cat:want.cat):100/parts.length
-      const mood=scene==='card'?2:!active?0:verdict.diff<=.1?2:verdict.win?1:verdict.scores[i]>=goal?3:-1
-      pet(c,creatures[i],x,t,mood, Math.max(-1,Math.min(1,((drag?.b[0]??center[0])-x)/100)),model.triple?0.86:1,!!drag)
+      const reaction=i===0?firstPet:duo?.dog??(reactions&&cues.expression(verdict,creatures[i],after,run,batch,!!replay))
+      const mood=scene==='card'?2:!active?0:reaction?.role==='winner'?1:reaction?.role==='loser'?-1:
+        verdict.diff<=.1?2:verdict.win?1:verdict.scores[i]>=goal?3:-1
+      const waiting=scene==='play'&&!cut&&previousMiss?.upset&&previousMiss.pet===creatures[i]
+      if(!duo)pet(c,creatures[i],x,t,mood, Math.max(-1,Math.min(1,((drag?.b[0]??center[0])-x)/100)),model.triple?0.86:1,!!drag,reaction,headroom,waiting?age:null)
       if(want&&scene!=='card'&&!active)orderSpeech(c,x,i,want)
       if(active&&scene!=='card') {
         c.save()
-        c.translate(x,238)
-        const k=settle(after-.33)
+        c.translate(x+(i?7:-7)*zoom,238+57*zoom)
+        const k=settle(after-.33)*(1+.085*zoom)
         c.scale(k,k)
         round(c,-47,-16,94,31,15,mood===3?'#b3641f':mood>0?green:red,'#fff9e4',2)
         txt(c,pct(verdict.scores[i]),0,0,16,'#ffffff',800)
@@ -517,7 +648,11 @@ export function createGame({ctx:c,sfx}) {
     }
     if(marketSign())nightSign(c,t,batch?'Table '+batch.table:'Night Market',pressed?.[0]==='Market')
     else if(scene==='card')orderCrown(c,195,178+3*Math.sin(t*3),1.27)
-    else if(shot&&!replay)replayButton(c,195,183,pressed?.[0]==='Replay')
+    else if(!practice&&shot&&!replay){
+      const buttonY=183+112*zoom
+      replayTarget=zoom?[148,buttonY-26,94,52]:replayBox
+      replayButton(c,195,buttonY,pressed?.[0]==='Replay')
+    }
     else if(run)streakBadge(c,run,t,outcome?.win,age)
     else if(!model.triple)badge(c,t,active&&!verdict.win?-1:0,active&&!batch?stamps(verdict.diff):null)
   }
@@ -629,32 +764,34 @@ export function createGame({ctx:c,sfx}) {
       if(!outcome.win)headline=outcome.hint||'A bit uneven'
       if(model.triple && outcome.diff<=0.1)headline='Perfect thirds'
       const today=daily&&book.today(daily)
-      const result=daily ? (outcome.win?'Streak '+today.chain+(today.chain===1?' day':' days'):'Today '+pct(today.value)) :
+      const result=practice?'Practice':daily ? (outcome.win?'Streak '+today.chain+(today.chain===1?' day':' days'):'Today '+pct(today.value)) :
         outcome.win ? (outcome.improved?'Best':'Clear · Best '+pct(book.best[level])) : 'Goal ≤ '+threshold+'%'
       details='Gap '+pct(outcome.diff)+'    ·    '+result
       if(outcome.win) {
         for(const side of [-1,1])paw(c,195+side*93,628,13,outcome.diff<=1?'#efa019':green)
       }
     } else {
-      headline=model.hint || 'Tap to cut across or drag to aim'
+      headline=model.hint || (compact(c)?'Tap to cut or drag to aim':'Tap to cut across or drag to aim')
       details='Pass with a gap of '+threshold+'% or less'
       if(model.hint || daily || model.kind==='bar' || model.kind==='melon') {
         details=(model.berries?'Tap for diagonal ↗':'Tap to cut across')+' or drag · Gap ≤ '+threshold+'%'
       }
       if(model.kind==='bar')headline='Green filling weighs double'
       if(model.kind==='melon')headline='Hold to stop it, then swipe'
+      if(compact(c)&&model.kind==='fish')headline='Hold the fish, then swipe'
       if(daily) {
-        headline='Who can split today\'s cookie best?'
+        headline=compact(c)?'Split today’s cookie':'Who can split today\'s cookie best?'
         const {value,chain}=book.today(daily)
         if(value!=null)details='Today '+pct(value)+(chain?'    ·    Streak '+chain+(chain===1?' day':' days'):'')
       }
       if(model.triple) {
         headline=parts.length===1?(model.speed?'Hold to stop it. Cut off 1/3.':'Two cuts, three pieces. Start with 1/3.'):'Now split the lit piece in half'
+        if(compact(c)&&parts.length===1&&!model.speed)headline='Cut off a third first'
         details=parts.length===1?'Tap or drag · Gap ≤ '+threshold+'%':'First piece '+pct(100*parts[1].weight/mass(model.layers))
       }
       if(detail)details=detail
     }
-    if(!outcome)blade(c,Math.max(49,195-headline.length*4.7),619,-0.69,0.8)
+    if(!outcome)blade(c,compact(c)?49:Math.max(49,195-headline.length*4.7),619,-0.69,0.8)
     txt(c,headline,outcome?195:212,628,outcome?25:19,outcome?(outcome.win?green:red):ink,900,'center',outcome?322:292)
     const tone=warning?red:preview?green:'#86543f'
     txt(c,details,195,660,15,tone,600,'center',318)
@@ -662,6 +799,7 @@ export function createGame({ctx:c,sfx}) {
   }
 
   function menu() {
+    const small=compact(c)
     c.fillStyle='#47261595'
     c.fillRect(0,0,390,780)
     round(c,17,47,356,695,27,'#fff9e9',ink,2)
@@ -683,15 +821,15 @@ export function createGame({ctx:c,sfx}) {
       round(c,x,y,w,h,14,level===index&&!daily?'#ffe1ad':'#f4ead6')
       dot(c,x+24,y+h/2,15,best==null?red:green)
       txt(c,i+1,x+24,y+h/2,16,'#fff',800)
-      txt(c,label,x+46,y+h/2,15,ink,700,'left',118)
-      scorePaws(c,x+192,y+h/2,stamps(best))
-      txt(c,best==null?'Play  ›':pct(best),x+w-15,y+h/2,15,best==null?red:green,700,'right')
+      txt(c,label,x+46,y+h/2,15,ink,700,'left',small?153:118)
+      scorePaws(c,x+(small?224:192),y+h/2,stamps(best))
+      txt(c,best==null?'Play  ›':pct(best),x+w-(small?8:15),y+h/2,15,best==null?red:green,700,'right',small?66:360)
     }
     if(page===1) {
       txt(c,'Chef\'s notes',195,547,18,ink,800)
-      txt(c,'Check the filling and watch how it moves.',195,579,15,'#935638',600)
+      txt(c,small?'Watch how the filling moves.':'Check the filling and watch how it moves.',195,579,15,'#935638',600)
     }
-    txt(c,'Clear for 1 paw. Get 2 at 3% and 3 at 1%.',195,634,13,'#855536',600)
+    txt(c,small?'Clear for 1 paw · 2 at 3% · 3 at 1%':'Clear for 1 paw. Get 2 at 3% and 3 at 1%.',195,634,13,'#855536',600,'center',small?318:360)
     drawActions(buttons.slice(end-first+tabs.length))
   }
 
@@ -715,10 +853,52 @@ export function createGame({ctx:c,sfx}) {
     drawActions(targets())
   }
 
-  function draw(t,dt,wall=dt) {
+  function drawCake(){
+    if(!top)top=paintTop(c,model)
+    portionsOnPlate(model,parts,[0,0],top,1,null,false)
+  }
+
+  function guideMode(){
+    if(scene!=='play'||outcome||cut||drag)return null
+    if(run)return 'streak'
+    if(match)return 'duel'
+    if(batch)return batch.table?'night':'orders'
+    if(daily)return 'daily'
+    return model.triple?'triple':level===0?'basic':null
+  }
+
+  function draw(t,dt,wall=dt){
+    stats?.home(home.screen==='home'&&!tips.manual,book.started,wall)
+    if(!home.screen&&scene==='play'&&!outcome)stats?.tick(wall)
     c.lineJoin='round'
     c.lineCap='round'
-    if(replay)play(replay,wall,sfx)
+    const density=Math.ceil((c.canvas?.width||390)/390)
+    if(resolution!==density){
+      resolution=density
+      desk=lobbyDesk=nightDesk=top=null
+      for(const p of parts)p.sprite=null
+    }
+    if(home.screen&&home.screen!=='pause'){
+      lobbyDesk??=buffer(c,390,780,g=>room(g,true))
+      if(lobbyDesk)c.drawImage(lobbyDesk,0,0,390,780)
+      else room(c,true)
+      if(home.screen==='home'&&tips.manual)tips.drawManual(t,drawCake)
+      else{
+        home.draw(t,drawCake)
+        if(home.screen==='home')tips.drawBook()
+      }
+      return
+    }
+    // Freeze the dish, replay and all reaction timers while the home prompt is open.
+    if(home.screen==='pause')wall=0
+    gameTime+=wall
+    drawSession(gameTime,wall)
+    if(!home.screen&&!drag)tips.draw(guideMode(),wall,practice)
+    home.overlay()
+  }
+
+  function drawSession(t,wall) {
+    if(replay)play(replay,wall,sfx,cues)
     else if(scene==='play') {
       if(!match&&!run&&!batch&&!cut&&!drag) {
         if(model.kind==='cake'&&!model.triple)model.angle+=wall*.1
@@ -726,8 +906,10 @@ export function createGame({ctx:c,sfx}) {
         if(model.speed)model.angle+=wall*model.speed
       }
       if(outcome) {
-        if(age<0.33 && age+wall>=0.33)sfx(outcome.diff<=.1?'perfect':outcome.win?'good':'bad')
-        if(age<0.67 && age+wall>=0.67)sfx(outcome.win?'purr':'whine')
+        if(age<.33&&age+wall>=.33)sfx(cues.result(outcome,run,batch))
+        if(age<.67&&age+wall>=.67)cues.reaction(sfx,outcome,run,batch)
+        const show=outcome.show
+        if(show?.egg&&age<show.accentAt&&age+wall>=show.accentAt)sfx('act-'+show.egg,.84)
       }
       age+=wall
       idle+=wall
@@ -742,23 +924,24 @@ export function createGame({ctx:c,sfx}) {
       if(age<.31&&age+wall>=.31)sfx(lost?'whine':match.winner===-1?'good':'perfect')
       age+=wall
     }
-    const density=Math.ceil((c.canvas?.width||390)/390)
-    if(resolution!==density) {
-      resolution=density
-      desk=buffer(c,390,780,room)
-      nightDesk=null
-      top=null
-      for(const p of parts)p.sprite=null
-    }
     if(batch?.table) {
       if(!nightDesk)nightDesk=buffer(c,390,780,g=>nightRoom(g,batch.theme))
       if(nightDesk)c.drawImage(nightDesk,0,0,390,780)
       else nightRoom(c,batch.theme)
       ambient(c,replay?replay.time:t,batch.theme)
     }
-    else if(desk)c.drawImage(desk,0,0,390,780)
-    else room(c)
-    heading(replay?replay.time:t)
+    else {
+      desk??=buffer(c,390,780,room)
+      if(desk)c.drawImage(desk,0,0,390,780)
+      else room(c)
+    }
+    let duo=null
+    if(scene==='play'&&outcome&&age>.33&&!replay&&!match&&!model.triple&&(!run||!outcome.win)){
+      const cat=cues.expression(outcome,'cat',age,run,batch)
+      const frame=duetFrame(cat)
+      if(frame)duo={frame,cat,dog:cues.expression(outcome,'dog',age,run,batch)}
+    }
+    if(!duo)heading(replay?replay.time:t)
     if(replay) { renderReplay();return }
     if(scene==='tables') {
       tableMenu(c,batch.table,book.night,pressed?.[0])
@@ -797,11 +980,14 @@ export function createGame({ctx:c,sfx}) {
     panel(preview,t)
     if(scene==='number')pad.draw('7-digit code','Same dish. Beat the hidden score!')
     if(outcome?.win && age>0.33)confetti(c,age-0.33,outcome.diff<=0.1)
-    if(scene==='play')taste(c,shot,age)
+    if(duo)heading(t,duo)
+    else if(scene==='play')taste(c,shot,age)
     if(scene==='menu')menu()
   }
   return {draw,pointer,
-    get playing(){return scene==='play'&&(!outcome||!!(run&&outcome.win))},
-    get finished(){return scene==='card'||scene==='reveal'||(scene==='play'&&!!outcome&&!batch&&!(run&&outcome.win)&&age>=1)}
+    onHide(){stats?.interrupt(tips.manual?'manual':home.screen||scene)},
+    destroy(){stats?.leave()},
+    get playing(){return !home.screen&&scene==='play'&&(!outcome||!!(run&&outcome.win))},
+    get finished(){return !home.screen&&finished()}
   }
 }

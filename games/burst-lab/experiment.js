@@ -1,4 +1,4 @@
-import {hit,round,txt} from '../../shared/paint.js'
+import {compact,hit,round,txt} from '../../shared/paint.js'
 import {clamp,tau} from './candy.js'
 import {glaze,gradient,oval,star,stroke} from './shapes.js'
 import {cx,cy,ingredients,mixture,touchMix,advanceMix} from './mixture.js'
@@ -39,16 +39,26 @@ export function labButton(c){
 function cabinet(c,m,button){
   round(c,13,553,364,215,24,'#c4b6ea81')
   round(c,13,549,364,215,24,'#fffffff2','#fff',1.4)
-  txt(c,'Add',32,578,17,ink,800,'left')
-  txt(c,'Tap +1 · Swipe down −1 · Hold to isolate',353,578,13,'#695681',600,'right')
+  const small=compact(c)
+  if(small)txt(c,'Tap +1 · Swipe down −1 · Hold to isolate',195,578,20,ink,700,'center',336)
+  else {
+    txt(c,'Add',32,578,17,ink,800,'left')
+    txt(c,'Tap +1 · Swipe down −1 · Hold to isolate',353,578,13,'#695681',600,'right')
+  }
   ingredients.forEach((p,id)=>{
     const x=24+116*(id%3),y=601+76*Math.floor(id/3)
     const n=m.portions[id]
     round(c,x,y+3,110,65,16,'#ddd8e7')
     round(c,x,y,110,65,16,n?p.light:'#f7f5ff',n?p.ink:'#ede9f7',n?1.8:1)
-    sample(c,id,x+24,y+32,18)
-    txt(c,p.name,x+74,y+(n?23:33),15,n?p.ink:ink,800,'center',62)
-    if(n)txt(c,n+(n===1?' scoop':' scoops'),x+74,y+45,13,p.ink,700)
+    if(small){
+      sample(c,id,x+(n?35:55),y+19,14)
+      if(n)txt(c,'×'+n,x+73,y+20,20,p.ink,700)
+      txt(c,p.name,x+55,y+48,20,n?p.ink:ink,800,'center',100)
+    }else{
+      sample(c,id,x+24,y+32,18)
+      txt(c,p.name,x+74,y+(n?23:33),15,n?p.ink:ink,800,'center',62)
+      if(n)txt(c,n+(n===1?' scoop':' scoops'),x+74,y+45,13,p.ink,700)
+    }
     if(button?.id===id){
       round(c,x,y,110,65,16,'#493390c9')
       const hint=button.remove?button.remove<=n-(m.active.length===1?1:0)?'Remove '+button.remove:'Empty':
@@ -67,6 +77,10 @@ function goalPanel(c,m,f,notice) {
     (missing.length?missing.length>2?'Mix all six ingredients':'Add '+missing.map(i=>ingredients[i].name).join(', '):'')+
     (missing.length?' · ':'')+instructions[chosen.motion]
   const progress=m.grip&&matches(chosen,m)?clamp(effort(chosen.motion,m.grip),0,1):0
+  if(compact(c)) {
+    if(found)hint=motions[chosen.motion]
+    else if(missing.length)hint=missing.length>2?'Mix all six ingredients':'Add '+missing.map(i=>ingredients[i].name).join(' + ')
+  }
   if(progress>=1)hint='Release to see the reaction!'
   round(c,16,453,358,84,22,found?'#fff9e8':'#fffaffed','#fff',1.5)
   txt(c,(found?notice.fresh?'New · ':'Remixed · ':'Goal · ')+chosen.name,33,478,19,found?'#b05120':violet,900,'left',found?181:233)
@@ -84,28 +98,31 @@ function catalog(c,selected,records,count) {
   txt(c,'Reactions',31,89,23,ink,900,'left')
   txt(c,count+' / 16',177,90,16,violet,800,'left')
   choice(c,'×',314,69,42,38,'#eee7fa',ink,25)
-  txt(c,'Choose a goal or replay a discovery',32,126,14,'#725988',600,'left')
+  txt(c,'Choose a goal or replay a discovery',32,126,14,'#725988',600,'left',326)
   for(const f of formulas){
     const x=27+85*(f.id%4),y=150+92*Math.floor(f.id/4)
     const saved=!!records[f.id]
     round(c,x,y,80,85,15,saved?'#fef1d2':'#f1edfa',f===selected?violet:'#e6dfed',f===selected?2.5:1)
     c.save()
     if(!saved)c.globalAlpha=0.4
-    emblem(c,f,x+40,y+31,22)
+    const name=f.id===15&&!saved?'Secret':f.name
+    const split=compact(c)&&name.includes(' ')
+    emblem(c,f,x+40,y+(split?22:31),split?16:22)
     c.restore()
     if(saved)star(c,x+64,y+15,9,'#e98721')
-    txt(c,f.id===15&&!saved?'Secret':f.name,x+40,y+67,14,f===selected?violet:ink,700,'center',73)
+    const lines=split?name.split(' '):[name]
+    lines.forEach((label,i)=>txt(c,label,x+40,y+(split?51+i*20:67),14,f===selected?violet:ink,700,'center',73))
   }
   const record=records[selected.id]
   round(c,27,529,336,116,19,'#f3ecff')
   const title=(record?'Found · ':selected.id===15?'Secret · ':'Find · ')+selected.name
-  txt(c,title,record?46:195,552,18,ink,900,record?'left':'center')
+  txt(c,title,record?46:195,552,18,ink,900,record?'left':'center',record?215:310)
   if(record)choice(c,'Share',269,533,84,35,'#0a8189','#fff',15)
   const text=record?portionsText(record.amounts):blendName(selected)
   if(text.length>23){
     const v=text.split('  ')
-    txt(c,v.slice(0,3).join('  '),195,577,13,teal,700)
-    txt(c,v.slice(3).join('  '),195,595,13,teal,700)
+    txt(c,v.slice(0,3).join('  '),195,577,13,teal,700,'center',314)
+    txt(c,v.slice(3).join('  '),195,compact(c)?598:595,13,teal,700,'center',314)
   }else txt(c,text,195,585,15,teal,700)
   txt(c,instructions[selected.motion],195,620,15,violet,700)
   choice(c,record?'Remix':'Prepare',29,661,record?164:332,48,violet,'#fff',17)
@@ -269,7 +286,7 @@ export function experiment(c,sfx) {
       choice(c,'Reset',17,63,80,38,'#ffffffcd',violet,15)
       choice(c,slow?'Normal':'Slow',285,63,88,38,slow?violet:'#fff',slow?'#fff':violet,15)
     }
-    txt(c,names.length>2?names.length+' types':names.join('+'),195,83,17,ink,800)
+    txt(c,names.length>2?names.length+' types':names.join('+'),195,83,17,ink,800,'center',176)
     if(play)showing(c,play)
     else{
       goalPanel(c,m,goal,notice)
